@@ -8,28 +8,12 @@
  *    serialization, and a stable input hash.
  */
 import { createHash } from 'node:crypto';
-import { Decimal as DecimalLib } from 'decimal.js';
 import type { Currency, DecimalString, IsoDate } from '@atlas/contracts';
+import { dec, str, type Dec } from './decimal.js';
 
-// A dedicated, frozen Decimal constructor so no other import can mutate
-// global precision/rounding out from under the engine (FR-5.6).
-export const Dec = DecimalLib.clone({
-  precision: 34,
-  rounding: DecimalLib.ROUND_HALF_EVEN,
-  toExpNeg: -34,
-  toExpPos: 34,
-});
-export type Dec = InstanceType<typeof Dec>;
-
-export const dec = (v: DecimalString | number | Dec): Dec => new Dec(v as never);
-export const ZERO = dec(0);
-export const ONE = dec(1);
-
-/** Render a Decimal to its canonical string form. */
-export const str = (d: Dec): DecimalString => d.toString();
-
-/** Fixed-scale render for user-facing values (never used for internal math). */
-export const fixed = (d: Dec, dp: number): DecimalString => d.toFixed(dp);
+// The decimal arithmetic lives in ./decimal (browser-safe, no Node built-ins) and is re-exported
+// unchanged: same constructor, precision and rounding for every importer.
+export { Dec, dec, ZERO, ONE, str, fixed } from './decimal.js';
 
 // ---------------------------------------------------------------------------
 // Money — §27.3.3: every monetary value carries a currency, no implicit base

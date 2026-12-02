@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { api, ApiError, type ExposureResponse, type PerformanceResponse, type Portfolio } from '../../api';
+import type { ReactNode } from 'react';
+import { type ExposureResponse, type PerformanceResponse, type Portfolio } from '../../api';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
 import { formatDate, formatMoney, formatPct, isZeroDecimal, MISSING } from '../../components/format';
 
@@ -27,40 +27,6 @@ import { formatDate, formatMoney, formatPct, isZeroDecimal, MISSING } from '../.
  *
  * Exposure and performance load independently: a failure in one never hides the other.
  */
-
-type Load<T> =
-  | { key: string; status: 'loading' }
-  | { key: string; status: 'error'; title: string; traceId?: string }
-  | { key: string; status: 'ok'; data: T };
-
-/**
- * Fetches `path` and keeps the answer tagged with it. A response that arrives after the portfolio
- * changed is dropped (the effect is cancelled), and state tagged with another path reads as loading,
- * so figures of one portfolio never show under another.
- */
-function useLoad<T>(path: string): { state: Load<T>; retry: () => void } {
-  const [attempt, setAttempt] = useState(0);
-  const key = `${path}#${attempt}`;
-  const [state, setState] = useState<Load<T>>({ key, status: 'loading' });
-
-  useEffect(() => {
-    let active = true;
-    setState({ key, status: 'loading' });
-    api
-      .get<T>(path)
-      .then((data) => active && setState({ key, status: 'ok', data }))
-      .catch((e: unknown) => {
-        if (!active) return;
-        if (e instanceof ApiError) setState({ key, status: 'error', title: e.problem.title, traceId: e.problem.trace_id });
-        else setState({ key, status: 'error', title: 'Could not reach the server' });
-      });
-    return () => {
-      active = false;
-    };
-  }, [key]);
-
-  return { state: state.key === key ? state : { key, status: 'loading' }, retry: () => setAttempt((n) => n + 1) };
-}
 
 function Kpi({
   id,
@@ -89,16 +55,6 @@ function Kpi({
         </details>
       )}
     </li>
-  );
-}
-
-function LoadError({ what, state, onRetry }: { what: string; state: { title: string; traceId?: string }; onRetry: () => void }) {
-  return (
-    <div className="error" role="alert">
-      Could not load {what}: {state.title}
-      {state.traceId && <span className="muted"> (trace {state.traceId})</span>}{' '}
-      <Button variant="secondary" onClick={onRetry}>Retry {what}</Button>
-    </div>
   );
 }
 
