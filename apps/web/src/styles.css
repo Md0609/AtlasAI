@@ -241,3 +241,20 @@ textarea { font-family: ui-monospace, monospace; font-size: 0.9em; }
 .exposure-detail { margin: 12px 0; }
 .exposure-detail summary { cursor: pointer; color: var(--accent); text-decoration: underline; padding: 4px 0; }
 .exposure-detail table { margin-top: 8px; }
+
+/* Performance (AT-5): figures, then bars of the same figures, then the folded table. No time axis.
+   Local and FX return are separate bars told apart by their label and pattern, never stacked. */
+.performance .kpi-note .muted { font-size: 0.95em; }
+.perf-chart { margin-top: 16px; }
+.bar-drawdown .bar-fill:not(.bar-negative) { background: var(--control-border); }
+.bar-fx .bar-fill:not(.bar-negative) {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, var(--surface) 6px 8px);
+  border: 1px solid var(--accent);
+}
+.bar-missing .bar-value { color: var(--warn-text); font-weight: 600; }
+.bar-missing .bar-note { color: var(--text-muted); }
+.decomp { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.decomp-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; min-width: 0; }
+.decomp-currency { margin: 0 0 6px; font-size: 1em; }
+code.hash { overflow-wrap: anywhere; word-break: break-all; }
+.provenance code { overflow-wrap: anywhere; }
