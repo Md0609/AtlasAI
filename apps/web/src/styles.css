@@ -143,7 +143,7 @@ tr.unknown td { background: var(--warn-bg); color: var(--warn-text); }
   color: var(--text-muted); font-size: 0.82em; border-top: 1px dashed var(--border);
   padding-top: 8px; margin-top: 16px;
 }
-.mapping { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mapping { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 0 8px; }
 textarea { font-family: ui-monospace, monospace; font-size: 0.9em; }
 
 /* Badge */
@@ -258,3 +258,21 @@ textarea { font-family: ui-monospace, monospace; font-size: 0.9em; }
 .decomp-currency { margin: 0 0 6px; font-size: 1em; }
 code.hash { overflow-wrap: anywhere; word-break: break-all; }
 .provenance code { overflow-wrap: anywhere; }
+
+/* CSV import (AT-6): Upload → Map → Confirm. Wide CSVs scroll inside their own region, never the page. */
+.steps { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 8px 0 12px; }
+.steps li { color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+.steps li.active { color: var(--text); font-weight: 600; }
+.step-n {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em;
+  border-radius: 999px; border: 1px solid currentColor; font-size: 0.85em;
+}
+.steps li.active .step-n { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.step-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.detected { overflow-wrap: anywhere; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+table.preview td, table.preview th { white-space: nowrap; }
+.mapping-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 4px 8px; margin: 8px 0; }
+.mapping-summary div { min-width: 0; }
+.mapping-summary dt { font-size: 0.85em; color: var(--text-muted); }
+.mapping-summary dd { margin: 0; overflow-wrap: anywhere; }

@@ -90,7 +90,9 @@ describe('Home (portfolios list)', () => {
     fireEvent.click(await screen.findByText('Long term'));
     fireEvent.click(screen.getByRole('button', { name: 'import' }));
     fireEvent.change(container.querySelector('textarea')!, { target: { value: 'ticker,date,quantity,price,currency\nAAPL,2026-02-02,1,1,USD' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: map columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 row' }));
     fireEvent.click(await screen.findByRole('button', { name: 'View summary →' }));
 
     expect(await screen.findByRole('heading', { name: 'Summary' })).toBeTruthy();
