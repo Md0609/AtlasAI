@@ -54,7 +54,7 @@ crudos y tiene que sacar él solo las conclusiones.
 | AT-4 | Exposición visual | Barras horizontales ordenadas (top 8 + "Otros"); "Desconocido" siempre aparte y con su propio estilo; tabla plegable. "Otros" se suma con aritmética decimal (`@atlas/domain`), nunca con `Number` (ver §6) | ✅ |
 | AT-5 | Rendimiento visual | Con lo que la API ya devuelve (`PerformanceResponse`): TWR, MWR, drawdown máximo y actual y descomposición local vs divisa en gráfico; TWR y MWR explicados en una línea cada uno. **Sin serie temporal** (la API no la ofrece, ver §5) | ✅ |
 | AT-6 | Importar CSV en 3 pasos | Subir → mapear (vista previa de 5 filas, columnas detectadas) → confirmar con errores por fila; volver atrás sin perder el mapeo | ✅ |
-| AT-7 | Estados y errores | Vacío/carga/error en todas las vistas; errores con título humano y `trace_id` copiable | ⬜ |
+| AT-7 | Estados y errores | Vacío/carga/error en todas las vistas; errores con título humano y `trace_id` copiable | ✅ |
 | AT-8 | Accesibilidad y móvil | Pestañas ARIA, foco visible, navegación con teclado, 360 px, contraste AA | ⬜ |
 | AT-9 | Glosario | Tooltip en TWR, MWR, HHI, N efectivo, *look-through*, porción desconocida, procedencia | ⬜ |
 | AT-10 | Procedencia legible | "¿De dónde sale este número?" plegable con versión del motor, hash de entrada y metodología | ⬜ |

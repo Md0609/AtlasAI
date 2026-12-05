@@ -52,6 +52,21 @@ describe('Auth', () => {
     const { container } = render(<Auth onAuthed={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
-    await waitFor(() => expect(container.querySelector('.error')?.textContent).toBe('Invalid credentials — Check your email'));
+    await waitFor(() => expect(container.querySelector('.error')?.textContent).toBe('Invalid credentials — Check your email Trace ID t Copy trace ID'));
+  });
+
+  it('submits once on a double click and keeps the form usable after a server error (AT-7)', async () => {
+    const calls = mockApi({
+      'POST /v1/auth/login': () => ({ status: 500, body: { type: 'x', title: 'Internal error', status: 500, trace_id: 'tr-login' } }),
+    });
+    render(<Auth onAuthed={vi.fn()} />);
+    const login = screen.getByRole('button', { name: 'Log in' });
+    fireEvent.click(login);
+    fireEvent.click(login);
+    expect((login as HTMLButtonElement).disabled).toBe(true);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Internal error Trace ID tr-login Copy trace ID');
+    expect(calls.filter((c) => c.path === '/v1/auth/login')).toHaveLength(1);
+    expect((login as HTMLButtonElement).disabled).toBe(false);
   });
 });

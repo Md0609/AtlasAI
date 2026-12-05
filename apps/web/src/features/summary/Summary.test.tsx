@@ -184,7 +184,7 @@ describe('Summary', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not load performance: Internal error');
-    expect(alert.textContent).toContain('trace tr-42');
+    expect(alert.textContent).toContain('Trace ID tr-42 Copy trace ID');
     await waitFor(() => expect(value(/Total value/)).toBe('123,456,789.13 EUR'));
     expect(value(/Period return/)).toBe('—');
 

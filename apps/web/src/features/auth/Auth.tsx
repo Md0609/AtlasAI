@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { api, ApiError, type Me } from '../../api';
+import { api, type Me } from '../../api';
 import { Button } from '../../components/Button';
+import { ErrorAlert, useAction } from '../../components/errors';
+import { Spinner } from '../../components/Spinner';
 import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function Auth({ onAuthed }: { onAuthed: (me: Me) => void }) {
@@ -9,11 +11,10 @@ export function Auth({ onAuthed }: { onAuthed: (me: Me) => void }) {
   const [password, setPassword] = useState('');
   const [jurisdiction, setJurisdiction] = useState('ES');
   const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [error, setError] = useState<string | null>(null);
+  const { run, pending, error, clearError } = useAction();
 
   const submit = async () => {
-    setError(null);
-    try {
+    const res = await run(async () => {
       if (mode === 'register') {
         await api.post('/v1/auth/register', {
           email,
@@ -24,10 +25,9 @@ export function Auth({ onAuthed }: { onAuthed: (me: Me) => void }) {
       } else {
         await api.post('/v1/auth/login', { email, password });
       }
-      onAuthed(await api.get<Me>('/v1/me'));
-    } catch (e) {
-      setError(e instanceof ApiError ? `${e.problem.title}${e.problem.detail ? ` — ${e.problem.detail}` : ''}` : String(e));
-    }
+      return api.get<Me>('/v1/me');
+    });
+    if (res.ok) onAuthed(res.value);
   };
 
   return (
@@ -56,9 +56,17 @@ export function Auth({ onAuthed }: { onAuthed: (me: Me) => void }) {
             </label>
           </>
         )}
-        {error && <div className="error">{error}</div>}
-        <Button onClick={submit}>{mode === 'login' ? 'Log in' : 'Create account'}</Button>
-        <Button variant="link" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
+        {error && <ErrorAlert error={error} />}
+        {pending && <Spinner label={mode === 'login' ? 'Logging in…' : 'Creating account…'} />}
+        <Button onClick={submit} disabled={pending}>{mode === 'login' ? 'Log in' : 'Create account'}</Button>
+        <Button
+          variant="link"
+          disabled={pending}
+          onClick={() => {
+            clearError();
+            setMode(mode === 'login' ? 'register' : 'login');
+          }}
+        >
           {mode === 'login' ? 'Need an account? Register' : 'Have an account? Log in'}
         </Button>
       </div>

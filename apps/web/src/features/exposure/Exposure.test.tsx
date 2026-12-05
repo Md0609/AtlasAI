@@ -185,7 +185,7 @@ describe('Exposure', () => {
     const { container } = render(<Exposure portfolio={portfolio} />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not load exposure: Internal error');
-    expect(alert.textContent).toContain('trace tr-1');
+    expect(alert.textContent).toContain('Trace ID tr-1 Copy trace ID');
     expect(container.querySelector('.spinner')).toBeNull();
     // The dimension switch stays usable during an error.
     expect(screen.getByRole('button', { name: 'country' })).toBeTruthy();

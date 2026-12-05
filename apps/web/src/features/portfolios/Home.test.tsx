@@ -99,3 +99,58 @@ describe('Home (portfolios list)', () => {
     expect(screen.getByRole('button', { name: 'summary' }).className).toBe('tab active');
   });
 });
+
+describe('Home states and actions (AT-7)', () => {
+  it('never shows "No portfolios yet" when the list failed; Retry loads it', async () => {
+    let fail = true;
+    mockApi({
+      'GET /v1/portfolios': () =>
+        fail ? { status: 500, body: { type: 'x', title: 'Internal error', status: 500, trace_id: 'tr-p' } } : { body: { data: portfolios } },
+    });
+    render(<Home me={me} onLogout={vi.fn()} />);
+
+    expect(screen.getByRole('status').textContent).toBe('Loading portfolios…');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Could not load portfolios: Internal error Trace ID tr-p Copy trace ID Retry portfolios');
+    expect(screen.queryByText('No portfolios yet.')).toBeNull();
+
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry portfolios' }));
+    expect(await screen.findByText('Long term')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a network failure is an error, not an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    render(<Home me={me} onLogout={vi.fn()} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the server');
+    expect(screen.queryByText('No portfolios yet.')).toBeNull();
+  });
+
+  it('creates once on a double click and reports a failed create with its trace id', async () => {
+    let fail = true;
+    const calls = mockApi({
+      'GET /v1/portfolios': { data: [] },
+      'POST /v1/portfolios': () =>
+        fail
+          ? { status: 400, body: { type: 'x', title: 'Invalid portfolio', detail: 'name too long', status: 400, trace_id: 'tr-c' } }
+          : { status: 201, body: portfolios[0] },
+    });
+    render(<Home me={me} onLogout={vi.fn()} />);
+    await screen.findByText('No portfolios yet.');
+    const create = screen.getByRole('button', { name: 'Create' });
+    fireEvent.click(create);
+    fireEvent.click(create);
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Could not create the portfolio: Invalid portfolio — name too long Trace ID tr-c Copy trace ID');
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+    expect((create as HTMLButtonElement).disabled).toBe(false);
+
+    fail = false;
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2);
+  });
+});

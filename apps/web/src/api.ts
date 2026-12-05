@@ -14,6 +14,52 @@ export class ApiError extends Error {
   }
 }
 
+/** Placeholder trace ids that identify nothing (synthetic fallbacks, the API's 'unknown'). */
+const SYNTHETIC_TRACE_IDS = new Set(['', 'n/a', 'unknown']);
+
+/** The trace id support can look up, or undefined when the error carries none. */
+export function realTraceId(problem: Pick<Problem, 'trace_id'>): string | undefined {
+  const id = typeof problem.trace_id === 'string' ? problem.trace_id.trim() : '';
+  return SYNTHETIC_TRACE_IDS.has(id) ? undefined : id;
+}
+
+function parseJson(text: string): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A JSON body is used as a problem only when it has the fields the UI renders, as text. */
+function asProblem(json: unknown, status: number): Problem | null {
+  if (!json || typeof json !== 'object') return null;
+  const p = json as Record<string, unknown>;
+  if (typeof p.title !== 'string' || p.title.trim() === '') return null;
+  return {
+    type: typeof p.type === 'string' ? p.type : 'about:blank',
+    title: p.title,
+    status: typeof p.status === 'number' ? p.status : status,
+    ...(typeof p.detail === 'string' && p.detail.trim() !== '' ? { detail: p.detail } : {}),
+    trace_id: typeof p.trace_id === 'string' ? p.trace_id : 'n/a',
+  };
+}
+
+/**
+ * Error responses whose body is empty, HTML or not a problem: a safe, human problem that keeps the
+ * HTTP status. The raw body is never shown.
+ */
+export function fallbackProblem(status: number): Problem {
+  const title =
+    status === 401 ? 'You are not signed in'
+      : status === 403 ? 'You do not have access to this'
+        : status === 404 ? 'Not found'
+          : status >= 500 ? 'The server had a problem'
+            : 'The request could not be completed';
+  return { type: 'about:blank', title: `${title} (HTTP ${status})`, status, trace_id: 'n/a' };
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -23,11 +69,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const json = text ? JSON.parse(text) : undefined;
+  const json = parseJson(text);
   if (!res.ok) {
-    throw new ApiError(
-      json ?? { type: 'unknown', title: res.statusText, status: res.status, trace_id: 'n/a' },
-    );
+    throw new ApiError(asProblem(json, res.status) ?? fallbackProblem(res.status));
+  }
+  if (text && json === undefined) {
+    throw new ApiError({
+      type: 'about:blank',
+      title: `The server sent an unreadable response (HTTP ${res.status})`,
+      status: res.status,
+      trace_id: 'n/a',
+    });
   }
   return json as T;
 }
