@@ -67,6 +67,32 @@ npm test
   API mocked at `fetch`) for auth, portfolios, positions, exposure (unknown row
   stays visible), performance and the CSV column mapping. No database needed.
 
+## Loading, empty and error states (web)
+
+Every view that fetches (session, portfolios, positions, summary, exposure,
+performance) goes through `components/load.tsx` (`useLoad`), so its states are
+mutually exclusive: **loading** (announced `Spinner`) → **error** (with Retry)
+or **data**. An empty state ("No portfolios yet", "No positions", "No cash
+recorded") only follows a *successful* empty answer; a failed request is never
+shown as "nothing there". A late answer for another portfolio, dimension or an
+earlier attempt is dropped.
+
+- Errors are normalised once (`components/errors.tsx`): the API's
+  problem+json `title` (plus `detail` when present) is the message; a network
+  failure reads "Could not reach the server". Error bodies that are empty, HTML
+  or not a problem become a generic message that keeps the HTTP status — the
+  raw body is never rendered, nor is `String(error)`.
+- Errors render in a `role="alert"` with the exact `trace_id`, selectable and
+  with a **Copy trace ID** button (Clipboard API, then the legacy copy command,
+  else the id is selected for manual copy). Placeholder ids (`n/a`, `unknown`)
+  are not offered.
+- Only a **401** from `GET /v1/me` shows the login form; network errors and 5xx
+  keep a recoverable error screen.
+- Actions (log in / register, create portfolio, deposit, import, log out) run
+  one request at a time (`useAction`): the button is disabled with a progress
+  message, a double click sends one request, and a failure shows the error with
+  its trace id and can simply be tried again.
+
 ## Honesty surface (what to look at)
 
 `GET /v1/portfolios/:id/exposure` returns `data` + `provenance`

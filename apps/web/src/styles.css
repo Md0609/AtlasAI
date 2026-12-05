@@ -138,6 +138,10 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord
 /* The unknown portion: own background AND its own text ("UNKNOWN"), never colour alone. */
 tr.unknown td { background: var(--warn-bg); color: var(--warn-text); }
 .error { color: var(--danger); margin: 8px 0; }
+/* AT-7: trace id shown verbatim and selectable, wraps at 360 px; muted so the title leads. */
+.trace { color: var(--text-muted); }
+.trace-id { user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; word-break: break-all; color: var(--text); }
+.trace-feedback:not(:empty) { margin-left: 4px; }
 .gaps { background: var(--warn-bg); color: var(--warn-text); padding: 8px 12px; border-radius: var(--radius); margin: 8px 0; }
 .provenance {
   color: var(--text-muted); font-size: 0.82em; border-top: 1px dashed var(--border);

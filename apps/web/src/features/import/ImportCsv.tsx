@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type Portfolio } from '../../api';
+import { api, type Portfolio } from '../../api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { ErrorAlert, toUiError, type UiError } from '../../components/errors';
 import { Spinner } from '../../components/Spinner';
 import { parseCsv } from './csv';
 
@@ -61,7 +62,7 @@ export function ImportCsv({ portfolio, onDone }: { portfolio: Portfolio; onDone:
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
@@ -83,7 +84,7 @@ export function ImportCsv({ portfolio, onDone }: { portfolio: Portfolio; onDone:
   const onFile = (f: File | null) => {
     if (!f) return;
     setError(null);
-    f.text().then(setCsv, (e) => setError(`Could not read the file — ${String(e)}`));
+    f.text().then(setCsv, () => setError({ title: 'Could not read the file', detail: 'Choose it again or paste its contents.' }));
   };
 
   const toMap = () => {
@@ -109,7 +110,7 @@ export function ImportCsv({ portfolio, onDone }: { portfolio: Portfolio; onDone:
       });
       setResult(res);
     } catch (e) {
-      setError(e instanceof ApiError ? `${e.problem.title}${e.problem.detail ? ` — ${e.problem.detail}` : ''}` : String(e));
+      setError(toUiError(e));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -157,7 +158,7 @@ export function ImportCsv({ portfolio, onDone }: { portfolio: Portfolio; onDone:
             />
           </label>
           {header.length === 0 && <EmptyState title="No CSV yet. Choose a file or paste its contents to continue." />}
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <ErrorAlert error={error} />}
           <div className="step-actions">
             <Button onClick={toMap} disabled={header.length === 0}>Next: map columns</Button>
           </div>
@@ -231,7 +232,7 @@ export function ImportCsv({ portfolio, onDone }: { portfolio: Portfolio; onDone:
             ))}
           </dl>
           {submitting && <Spinner label="Importing…" />}
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <ErrorAlert error={error} />}
           {result ? (
             <div role="status">
               <p>Imported {result.imported} transaction(s).</p>

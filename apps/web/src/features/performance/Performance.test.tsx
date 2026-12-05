@@ -239,7 +239,7 @@ describe('Performance', () => {
     render(<Performance portfolio={portfolio} />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Could not load performance: Internal error (trace tr-7) Retry performance');
+    expect(alert.textContent).toBe('Could not load performance: Internal error Trace ID tr-7 Copy trace ID Retry performance');
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry performance' }));
     await waitFor(() => expect(figureValue('Time-weighted return (TWR)')).toBe('8.77%'));

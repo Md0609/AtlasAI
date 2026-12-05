@@ -223,7 +223,7 @@ describe('ImportCsv', () => {
     fireEvent.click(button('Next: review'));
     fireEvent.click(button('Import 1 row'));
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Invalid import payload — csv too large');
+    expect((await screen.findByRole('alert')).textContent).toBe('Invalid import payload — csv too large Trace ID t Copy trace ID');
     expect(button('Back').disabled).toBe(false);
     fail = false;
     fireEvent.click(button('Import 1 row'));
