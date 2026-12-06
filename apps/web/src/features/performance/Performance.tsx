@@ -4,6 +4,7 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
+import { TableScroll } from '../../components/TableScroll';
 import { formatDate, formatPct } from '../../components/format';
 import { barScale, outOfUnitRange, type BarGeometry } from '../exposure/groupExposure';
 import { drawable, gapFor, read, type MetricKey, type Reading } from './performanceView';
@@ -239,29 +240,33 @@ function DetailTable({ data }: { data: Data }) {
   return (
     <details className="exposure-detail">
       <summary>Show all figures as a table</summary>
-      <table>
-        <caption className="visually-hidden">Performance figures</caption>
-        <thead><tr><th>Figure</th><th>Value</th></tr></thead>
-        <tbody>
-          {METRICS.map((m) => (
-            <tr key={m.key}><td>{m.label}</td><td className="tnum">{cell(read(data, m.key))}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length > 0 && (
+      <TableScroll label="Performance figures table">
         <table>
-          <caption className="visually-hidden">Local and FX return by currency</caption>
-          <thead><tr><th>Currency</th><th>Local return</th><th>FX return</th></tr></thead>
+          <caption className="visually-hidden">Performance figures</caption>
+          <thead><tr><th>Figure</th><th>Value</th></tr></thead>
           <tbody>
-            {rows.map((c) => (
-              <tr key={c.currency}>
-                <td>{c.currency}</td>
-                <td className="tnum">{cell(read(c, 'localReturn'))}</td>
-                <td className="tnum">{cell(read(c, 'fxReturn'))}</td>
-              </tr>
+            {METRICS.map((m) => (
+              <tr key={m.key}><td>{m.label}</td><td className="tnum">{cell(read(data, m.key))}</td></tr>
             ))}
           </tbody>
         </table>
+      </TableScroll>
+      {rows.length > 0 && (
+        <TableScroll label="Local and FX return table">
+          <table>
+            <caption className="visually-hidden">Local and FX return by currency</caption>
+            <thead><tr><th>Currency</th><th>Local return</th><th>FX return</th></tr></thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.currency}>
+                  <td>{c.currency}</td>
+                  <td className="tnum">{cell(read(c, 'localReturn'))}</td>
+                  <td className="tnum">{cell(read(c, 'fxReturn'))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       )}
     </details>
   );

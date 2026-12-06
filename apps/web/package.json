@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build"
+    "build": "tsc -p tsconfig.json && vite build",
+    "a11y": "node scripts/a11y-check.mjs"
   },
   "dependencies": {
     "@atlas/domain": "0.1.0",

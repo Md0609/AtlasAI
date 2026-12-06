@@ -6,6 +6,7 @@ import { ErrorAlert, useAction } from '../../components/errors';
 import { formatMoney, formatNumber } from '../../components/format';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
+import { TableScroll } from '../../components/TableScroll';
 
 type PositionsResponse = { data: { positions: PositionRow[]; cash: Array<{ currency: string; amount: string }> } };
 
@@ -44,18 +45,20 @@ export function Positions({ portfolio }: { portfolio: Portfolio }) {
           {rows.length === 0 ? (
             <EmptyState title="No positions. Import a CSV or add transactions." />
           ) : (
-            <table>
-              <thead><tr><th>Security</th><th>Qty</th><th>Avg cost</th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.security_id}>
-                    <td>{r.name} <span className="muted">{r.pricing_currency}</span></td>
-                    <td>{formatNumber(r.quantity, 4)}</td>
-                    <td>{formatMoney(r.avg_cost, r.cost_currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TableScroll label="Positions table">
+              <table>
+                <thead><tr><th>Security</th><th>Qty</th><th>Avg cost</th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.security_id}>
+                      <td>{r.name} <span className="muted">{r.pricing_currency}</span></td>
+                      <td>{formatNumber(r.quantity, 4)}</td>
+                      <td>{formatMoney(r.avg_cost, r.cost_currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
           )}
           <h3>Cash</h3>
           {cash.length === 0 ? <EmptyState title="No cash recorded." /> : (
