@@ -63,19 +63,25 @@ describe('Home (portfolios list)', () => {
     fireEvent.click(await screen.findByText('Long term'));
 
     expect(await screen.findByRole('heading', { name: 'Summary' })).toBeTruthy();
-    const tabs = () => [...container.querySelectorAll('nav.tabs button')].map((b) => [b.textContent, b.className]);
+    const tabs = () => screen.getAllByRole('tab').map((b) => [b.textContent, b.getAttribute('aria-selected'), b.className]);
+    expect(screen.getByRole('tablist', { name: 'Portfolio views' })).toBeTruthy();
     expect(tabs()).toEqual([
-      ['summary', 'tab active'],
-      ['positions', 'tab'],
-      ['exposure', 'tab'],
-      ['performance', 'tab'],
-      ['import', 'tab'],
+      ['summary', 'true', 'tab active'],
+      ['positions', 'false', 'tab'],
+      ['exposure', 'false', 'tab'],
+      ['performance', 'false', 'tab'],
+      ['import', 'false', 'tab'],
     ]);
+    // The Summary content lives in the panel labelled by the Summary tab.
+    expect(screen.getByRole('tabpanel', { name: 'summary' }).contains(screen.getByRole('heading', { name: 'Summary' }))).toBe(true);
 
     // Positions is still one click away and renders as before.
-    fireEvent.click(screen.getByRole('button', { name: 'positions' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'positions' }));
     await waitFor(() => expect(screen.getByText('No positions. Import a CSV or add transactions.')).toBeTruthy());
-    expect(screen.getByRole('button', { name: 'positions' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'positions' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'summary' }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('tabpanel', { name: 'positions' }).textContent).toContain('No positions.');
+    expect(container.querySelector('[aria-pressed]')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Summary' })).toBeNull();
   });
 
@@ -88,7 +94,7 @@ describe('Home (portfolios list)', () => {
     });
     const { container } = render(<Home me={me} onLogout={vi.fn()} />);
     fireEvent.click(await screen.findByText('Long term'));
-    fireEvent.click(screen.getByRole('button', { name: 'import' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'import' }));
     fireEvent.change(container.querySelector('textarea')!, { target: { value: 'ticker,date,quantity,price,currency\nAAPL,2026-02-02,1,1,USD' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next: map columns' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next: review' }));
@@ -96,7 +102,11 @@ describe('Home (portfolios list)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'View summary →' }));
 
     expect(await screen.findByRole('heading', { name: 'Summary' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'summary' }).className).toBe('tab active');
+    const summaryTab = screen.getByRole('tab', { name: 'summary' });
+    expect(summaryTab.className).toBe('tab active');
+    expect(summaryTab.getAttribute('aria-selected')).toBe('true');
+    // The "View summary" button is gone; keyboard focus lands on the Summary tab, not on <body>.
+    expect(document.activeElement).toBe(summaryTab);
   });
 });
 

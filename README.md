@@ -93,6 +93,29 @@ earlier attempt is dropped.
   message, a double click sends one request, and a failure shows the error with
   its trace id and can simply be tried again.
 
+## Accessibility and 360 px (web, AT-8)
+
+- **Tabs.** The five portfolio views are a WAI-ARIA tabs pattern (`components/Tabs.tsx`): a named
+  `tablist`, `tab`s with `aria-selected`/`aria-controls`, `tabpanel`s with `aria-labelledby`. Only
+  the selected tab is in the Tab order; ArrowLeft/ArrowRight move with wrap-around, Home/End jump to
+  the ends and the selection follows the focus. After an import, focus returns to the Summary tab.
+- **Wide tables** scroll inside a named region (`components/TableScroll.tsx`), never the page. The
+  region joins the Tab order and shows a border only while it actually overflows.
+- **Contrast.** `apps/web/src/contrast.test.ts` (part of `npm test`) computes WCAG ratios of every
+  token pair the stylesheet combines, in both themes: text >= 4.5:1, borders, focus ring and chart
+  marks >= 3:1.
+- **Browser check.** `npm run a11y -w apps/web` builds the web, serves it with a mocked API and, in
+  Chromium at 360x800 in the light and dark theme, goes through the sign-in screen, session and
+  portfolio list states and every portfolio view in loading/empty/error/data plus the three import
+  steps and an import error (28 scenarios × 2 themes). It fails on page-level horizontal scroll,
+  text below 4.5:1 (placeholders included), control borders below 3:1, Tab stops without a visible
+  (>= 2px, >= 3:1) or fully on-screen focus ring, enabled controls not reachable by Tab, scrolling
+  regions that cannot be focused, and any break in the tabs keyboard model. It needs Playwright with
+  Chromium, which is not a project dependency (see the script header). Options: `--report <file>`,
+  `--screenshots <dir> --prefix <name>`, `--only <scenario>`, `--no-build`.
+- Observed results: `docs/a11y/at8-before.md` (master before AT-8: 48 of 58 runs failed) and
+  `docs/a11y/at8-after.md` (all pass); screenshots `docs/screenshots/at8-{before,after}-*.png`.
+
 ## Honesty surface (what to look at)
 
 `GET /v1/portfolios/:id/exposure` returns `data` + `provenance`

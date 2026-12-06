@@ -4,6 +4,7 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
+import { TableScroll } from '../../components/TableScroll';
 import { formatDate, formatFixed, formatMoney, formatPct, isZeroDecimal } from '../../components/format';
 import { barScale, groupExposure, outOfUnitRange, TOP_N, type BarGeometry, type Slice } from './groupExposure';
 
@@ -128,20 +129,22 @@ function Bars({ resp, dimension }: { resp: ExposureResponse; dimension: Dimensio
         <summary>
           Show all {g.all.length} {g.all.length === 1 ? 'category' : 'categories'} as a table
         </summary>
-        <table>
-          <thead>
-            <tr><th>{d.dimension}</th><th>Weight</th><th>Value</th></tr>
-          </thead>
-          <tbody>
-            {g.all.map((s) => (
-              <tr key={s.key} className={s.key === 'UNKNOWN' ? 'unknown' : ''}>
-                <td>{s.key}</td>
-                <td className="tnum">{formatPct(s.weight)}</td>
-                <td className="tnum">{formatMoney(s.marketValueBase, d.base_currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableScroll label={`Exposure by ${d.dimension} table`}>
+          <table>
+            <thead>
+              <tr><th>{d.dimension}</th><th>Weight</th><th>Value</th></tr>
+            </thead>
+            <tbody>
+              {g.all.map((s) => (
+                <tr key={s.key} className={s.key === 'UNKNOWN' ? 'unknown' : ''}>
+                  <td>{s.key}</td>
+                  <td className="tnum">{formatPct(s.weight)}</td>
+                  <td className="tnum">{formatMoney(s.marketValueBase, d.base_currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </details>
     </section>
   );
@@ -155,16 +158,18 @@ function Details({ resp }: { resp: ExposureResponse }) {
       {d.look_through.length === 0 ? (
         <EmptyState title="The engine returned no look-through rows." />
       ) : (
-        <table>
-          <thead><tr><th>Name</th><th>Total</th><th>Direct</th><th>Via funds</th></tr></thead>
-          <tbody>
-            {d.look_through.map((r) => (
-              <tr key={r.securityId ?? 'unknown'} className={r.securityId === null ? 'unknown' : ''}>
-                <td>{r.label}</td><td>{formatPct(r.weight)}</td><td>{formatPct(r.viaDirect)}</td><td>{formatPct(r.viaFunds)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableScroll label="Look-through table">
+          <table>
+            <thead><tr><th>Name</th><th>Total</th><th>Direct</th><th>Via funds</th></tr></thead>
+            <tbody>
+              {d.look_through.map((r) => (
+                <tr key={r.securityId ?? 'unknown'} className={r.securityId === null ? 'unknown' : ''}>
+                  <td>{r.label}</td><td>{formatPct(r.weight)}</td><td>{formatPct(r.viaDirect)}</td><td>{formatPct(r.viaFunds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       )}
       <p className="muted">
         Concentration: HHI {formatFixed(d.concentration.hhi, 3)} · effective N{' '}
