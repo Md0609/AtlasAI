@@ -64,7 +64,7 @@ export function Home({ me, onLogout }: { me: Me; onLogout: () => Promise<void> }
           </ul>
         )}
         <div className="inline">
-          <input placeholder="New portfolio name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="New portfolio name" placeholder="New portfolio name" value={name} onChange={(e) => setName(e.target.value)} />
           <Button onClick={create} disabled={creating.pending}>Create</Button>
         </div>
         {creating.pending && <Spinner label="Creating portfolio…" />}

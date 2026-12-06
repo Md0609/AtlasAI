@@ -98,6 +98,9 @@ h1 { font-weight: 600; letter-spacing: 0.01em; }
   background: var(--surface); color: var(--text);
 }
 input, select, textarea { color: var(--text); }
+/* AT-8: the browser's default placeholder grey measured 3.65:1 on the dark surface; the muted token
+   is >= 4.5:1 on --surface in both themes (contrast.test.ts). Placeholders never replace labels. */
+::placeholder { color: var(--text-muted); opacity: 1; }
 
 /* Focus: always visible for keyboard users, in both themes. */
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -120,8 +123,12 @@ button.tab {
   padding: 8px 16px; border-radius: var(--radius); margin: 8px 6px 0 0;
   background: none; color: var(--text); border: 1px solid var(--control-border);
 }
-button.tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.tabs { margin: 12px 0; }
+/* The selected tab is told apart by its fill and its weight, not by hue alone (AT-8). */
+button.tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.tabs { margin: 12px 0; display: flex; flex-wrap: wrap; }
+/* AT-8: the selected panel takes focus after the tab (APG tabs pattern); keep its ring inside the
+   page so it is never clipped at 360 px. */
+.tabpanel:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
 .inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .inline input { width: auto; min-width: 0; flex: 1 1 10em; }
 
@@ -143,6 +150,9 @@ tr.unknown td { background: var(--warn-bg); color: var(--warn-text); }
 .trace-id { user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; word-break: break-all; color: var(--text); }
 .trace-feedback:not(:empty) { margin-left: 4px; }
 .gaps { background: var(--warn-bg); color: var(--warn-text); padding: 8px 12px; border-radius: var(--radius); margin: 8px 0; }
+/* AT-8: engine messages (gap reasons, error details) can carry long unbroken ids — fund codes, ISINs,
+   hashes — that pushed the page to 499 px at a 360 px viewport. Let them wrap anywhere. */
+.gaps, .error, .empty-state-title, .empty-state-body { overflow-wrap: anywhere; }
 .provenance {
   color: var(--text-muted); font-size: 0.82em; border-top: 1px dashed var(--border);
   padding-top: 8px; margin-top: 16px;
@@ -275,6 +285,10 @@ code.hash { overflow-wrap: anywhere; word-break: break-all; }
 .step-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .detected { overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
+/* AT-8: a table that does not fit scrolls inside its own named region (components/TableScroll); the
+   border tells sighted users the region scrolls and the focus ring is drawn inside it. */
+.table-scroll.overflowing { border: 1px solid var(--control-border); border-radius: var(--radius); }
+.table-scroll:focus-visible { outline-offset: -3px; }
 table.preview td, table.preview th { white-space: nowrap; }
 .mapping-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 4px 8px; margin: 8px 0; }
 .mapping-summary div { min-width: 0; }
