@@ -5,6 +5,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
 import { TableScroll } from '../../components/TableScroll';
+import { Term } from '../../components/Term';
+import type { GlossaryKey } from '../../components/glossary';
 import { formatDate, formatPct } from '../../components/format';
 import { barScale, outOfUnitRange, type BarGeometry } from '../exposure/groupExposure';
 import { drawable, gapFor, read, type MetricKey, type Reading } from './performanceView';
@@ -25,15 +27,17 @@ import { drawable, gapFor, read, type MetricKey, type Reading } from './performa
  *   another portfolio or an earlier attempt, so old figures never show under the current selection.
  */
 
-const METRICS: Array<{ key: MetricKey; label: string; meaning: string }> = [
+const METRICS: Array<{ key: MetricKey; label: string; meaning: string; term?: GlossaryKey }> = [
   {
     key: 'twr',
+    term: 'twr',
     label: 'Time-weighted return (TWR)',
     meaning:
       'How the investments themselves did over the whole window, whatever the timing of your deposits and withdrawals. Not annualised.',
   },
   {
     key: 'mwr',
+    term: 'mwr',
     label: 'Money-weighted return (MWR / XIRR)',
     meaning:
       'Your own result per year (annualised), taking into account when and how much money you put in or took out.',
@@ -71,7 +75,7 @@ function Provenance({ resp, field }: { resp: PerformanceResponse; field?: string
   if (!p) return <p className="provenance">This response carries no provenance.</p>;
   return (
     <p className="provenance">
-      {field && <>field <code>{field}</code> · </>}
+      {field ? <>field <code>{field}</code> · </> : <>Provenance<Term k="provenance" /> · </>}
       engine {p.engineVersion} · {p.methodology} · input hash <code className="hash">{p.inputHash}</code>
       {d?.window && <> · window {formatDate(d.window.from)} → {formatDate(d.window.to)}</>} · prices as of{' '}
       {asOf(resp.staleness.prices_as_of)} · FX as of {asOf(resp.staleness.fx_as_of)}
@@ -93,7 +97,10 @@ function Figure({ resp, metric }: { resp: PerformanceResponse; metric: (typeof M
   const missing = r.kind === 'value' ? null : missingText(r, gapFor(metric.key, resp.gaps));
   return (
     <li className="kpi">
-      <h3 className="kpi-label">{metric.label}</h3>
+      <div className="kpi-head">
+        <h3 className="kpi-label">{metric.label}</h3>
+        {metric.term && <Term k={metric.term} />}
+      </div>
       <div className="kpi-value tnum">{r.kind === 'value' ? formatPct(r.value, 2) : missing!.short}</div>
       <div className="kpi-note">
         <span className="muted">{metric.meaning}</span>

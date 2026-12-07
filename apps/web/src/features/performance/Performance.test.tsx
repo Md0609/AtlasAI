@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PerformanceResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Performance } from './Performance';
+import { textOf } from '../../test/text';
+import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
 
@@ -95,9 +97,9 @@ describe('Performance', () => {
     ]);
 
     // Provenance: full hash, methodology, version, dates — at the bottom and behind each figure.
-    const footer = container.querySelector('.performance > .provenance')!.textContent;
+    const footer = textOf(container.querySelector('.performance > .provenance'));
     expect(footer).toBe(
-      'engine 1.1.0 · performance.v1 · input hash abcdef0123456789abcdef · window 2 Jan 2026 → 10 Nov 2026 · prices as of 10 Nov 2026 · FX as of 9 Nov 2026',
+      'Provenance · engine 1.1.0 · performance.v1 · input hash abcdef0123456789abcdef · window 2 Jan 2026 → 10 Nov 2026 · prices as of 10 Nov 2026 · FX as of 9 Nov 2026',
     );
     const source = within(figure('Max drawdown')).getByText('Source').closest('details')!;
     expect(source.textContent).toContain('field max_drawdown · engine 1.1.0');
@@ -266,5 +268,16 @@ describe('Performance', () => {
     await waitFor(() => expect(figureValue('Time-weighted return (TWR)')).toBe('22.00%'));
     await act(async () => pending.p1(new Response(JSON.stringify(response({ twr: '0.11' })))));
     expect(figureValue('Time-weighted return (TWR)')).toBe('22.00%');
+  });
+
+  it('links TWR, MWR and provenance to the central glossary without changing the figures (AT-9)', async () => {
+    mockApi({ 'GET /v1/portfolios/p1/performance': response() });
+    const { container } = render(<Performance portfolio={portfolio} />);
+    await waitFor(() => expect(figureValue('Time-weighted return (TWR)')).toBe('8.77%'));
+    expectTerms(container, ['twr', 'mwr', 'provenance']);
+    expect(within(figure('Time-weighted return (TWR)')).getByRole('button', { name: 'Explain TWR' })).toBeTruthy();
+    expect(within(figure('Money-weighted return (MWR / XIRR)')).getByRole('button', { name: 'Explain MWR' })).toBeTruthy();
+    expect(within(figure('Max drawdown')).queryByRole('button', { name: /^Explain (TWR|MWR)$/ })).toBeNull();
+    expect(figureValue('Money-weighted return (MWR / XIRR)')).toBe('7.12%');
   });
 });

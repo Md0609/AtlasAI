@@ -294,3 +294,29 @@ table.preview td, table.preview th { white-space: nowrap; }
 .mapping-summary div { min-width: 0; }
 .mapping-summary dt { font-size: 0.85em; color: var(--text-muted); }
 .mapping-summary dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Glossary (AT-9): components/Term. A 24 px "?" button (WCAG 2.5.8 target size) next to the term;
+   the definition opens below it, on the surface colours (not the warning colours of an UNKNOWN row),
+   no wider than the viewport minus 16 px; Term.tsx shifts it horizontally to stay on screen. */
+.term { position: relative; display: inline-block; vertical-align: middle; margin-left: 4px; line-height: 1; }
+.term-trigger {
+  width: 24px; height: 24px; padding: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--control-border); background: var(--surface); color: var(--accent);
+  font-size: 14px; font-weight: 700; font-family: system-ui, sans-serif;
+}
+.term-tip {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5;
+  width: max-content; max-width: min(20rem, calc(100vw - 16px)); box-sizing: border-box;
+  padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+  font-size: 0.9rem; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal;
+  overflow-wrap: anywhere;
+}
+.term-tip[hidden] { display: none; }
+/* Bridges the 6 px gap so the mouse can move from the button onto the definition (WCAG 1.4.13). */
+.term-tip::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.term-tip-above { top: auto; bottom: calc(100% + 6px); }
+.term-tip-above::before { top: auto; bottom: -8px; }
+.kpi-head { display: flex; align-items: center; gap: 4px; }
+.kpi-head .term { margin-left: 0; }

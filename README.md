@@ -116,6 +116,26 @@ earlier attempt is dropped.
 - Observed results: `docs/a11y/at8-before.md` (master before AT-8: 48 of 58 runs failed) and
   `docs/a11y/at8-after.md` (all pass); screenshots `docs/screenshots/at8-{before,after}-*.png`.
 
+## Glossary (web, AT-9)
+
+- **One source.** `apps/web/src/components/glossary.ts` holds the plain-language definitions of TWR,
+  MWR/XIRR, HHI, effective N, look-through, unknown (the unknown share vs a sector/country `UNKNOWN`
+  category) and provenance. Views never write their own copy (`glossary.test.ts` checks it); the
+  definitions describe what the engine reports and never ask the web to compute anything.
+- **One component.** `<Term k="hhi" />` (`components/Term.tsx`) renders a 24 px "?" button named
+  "Explain HHI" whose `aria-describedby` points at a `role="tooltip"` holding the definition (text
+  only, no controls). It opens on mouse hover (the pointer can move onto the text), on keyboard
+  focus and on tap; Enter/Space or a second tap toggle it; Escape, Tab away, the mouse leaving or a
+  tap elsewhere close it without moving the focus. It never uses `title`, stays inside the viewport
+  at 360 px (shifted sideways, opened above when there is no room below) and never makes the page
+  scroll horizontally.
+- **Where.** Summary: TWR, look-through, unknown, provenance (in each Source). Exposure: UNKNOWN,
+  look-through, HHI, effective N, provenance. Performance: TWR, MWR, provenance.
+- **Checked** by unit/render tests and by `npm run a11y -w apps/web`, which in the data views of
+  Summary, Exposure and Performance drives every "Explain …" button with keyboard, mouse and touch in
+  both themes at 360 px. Results: `docs/a11y/at9-{before,after}.md`; screenshots
+  `docs/screenshots/at9-{before,after}-*.png` (`*-glossary-*` show one definition open).
+
 ## Honesty surface (what to look at)
 
 `GET /v1/portfolios/:id/exposure` returns `data` + `provenance`

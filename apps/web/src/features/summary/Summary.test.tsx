@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ExposureResponse, PerformanceResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Summary } from './Summary';
+import { textOf } from '../../test/text';
+import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
 
@@ -76,7 +78,7 @@ describe('Summary', () => {
     expect(screen.getByLabelText('Data gaps').textContent).toBe('Data gap Fund XYZ has no holdings breakdown');
     // Provenance reachable from each figure.
     expect(within(kpi(/Unknown/)).getByText('look_through[securityId = null].weight')).toBeTruthy();
-    expect(kpi(/Total value/).querySelector('.provenance')!.textContent).toBe(
+    expect(textOf(kpi(/Total value/).querySelector('.provenance'))).toBe(
       'field total_value_base · engine 1.1.0 · exposure.v1 · inputs abcdef012345… · prices as of 10 Nov 2026 · holdings as of 30 Sep 2026',
     );
     expect(kpi(/Period return/).querySelector('.provenance')!.textContent).toContain('performance.v1 · inputs 0123456789ab…');
@@ -239,5 +241,21 @@ describe('Summary', () => {
 
     expect(value(/Total value/)).toBe('200.00 USD');
     expect(value(/Period return/)).toBe('2.00%');
+  });
+
+  it('links TWR, look-through, unknown and provenance to the central glossary next to their figures (AT-9)', async () => {
+    mockApi({ 'GET /v1/portfolios/p1/exposure': exposure(), 'GET /v1/portfolios/p1/performance': performance() });
+    const { container } = render(<Summary portfolio={portfolio} />);
+    await waitFor(() => expect(value(/Period return/)).toBe('8.77%'));
+    expectTerms(container, ['twr', 'lookThrough', 'unknown', 'provenance']);
+    expect(within(kpi(/Period return/)).getByRole('button', { name: 'Explain TWR' })).toBeTruthy();
+    expect(within(kpi(/Largest holding/)).getByRole('button', { name: 'Explain look-through' })).toBeTruthy();
+    expect(within(kpi(/Unknown/)).getByRole('button', { name: 'Explain unknown' })).toBeTruthy();
+    for (const k of [/Total value/, /Period return/, /Largest holding/, /Unknown/]) {
+      expect(within(kpi(k)).getByRole('button', { name: 'Explain provenance' })).toBeTruthy();
+    }
+    // The figures stay exactly what the engine sent, and unknown is still shown, not zeroed.
+    expect(value(/Unknown/)).toBe('25.00%');
+    expect(value(/Largest holding/)).toBe('41.23%');
   });
 });
