@@ -26,6 +26,13 @@
  *    by Tab, except non-selected tabs, which are reached with the arrow keys (checked separately).
  * 5. Tabs (portfolio scenarios): ArrowRight / ArrowLeft wrap, Home / End jump, focus follows the
  *    selection, and only one tab is in the Tab order.
+ * 6. Glossary (AT-9; Summary, Exposure and Performance with data): for every "Explain …" button
+ *    (components/Term), with a keyboard, a mouse and a touchscreen: focus opens its tooltip and
+ *    Escape closes it keeping the focus; Enter and Space toggle it; Tab away closes it; hover opens
+ *    it, moving onto the definition keeps it open, leaving closes it; a tap opens it, a second tap
+ *    or a tap elsewhere closes it. While open, the definition must be inside the viewport, the page
+ *    must not scroll sideways, its text must be >= 4.5:1, it must hold no focusable element, and it
+ *    must be the element named by the button's aria-describedby (ids unique on the page).
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -187,11 +194,18 @@ const TAB_DATA = {
   exposure: { keys: [`GET ${PATH_P}/exposure`], empty: [exposure('sector', true)], ready: '.bars, .empty-state, [role=status], [role=alert]' },
   performance: { keys: [`GET ${PATH_P}/performance`], empty: [performance(true)], ready: '.kpis, .empty-state, [role=status], [role=alert]' },
 };
+// AT-9: the glossary terms each data view must explain, and the one opened in its screenshot.
+const GLOSSARY = {
+  summary: { terms: ['Explain TWR', 'Explain look-through', 'Explain unknown', 'Explain provenance'], shot: 'Explain unknown' },
+  exposure: { terms: ['Explain look-through', 'Explain HHI', 'Explain effective N', 'Explain unknown', 'Explain provenance'], shot: 'Explain HHI' },
+  performance: { terms: ['Explain TWR', 'Explain MWR', 'Explain provenance'], shot: 'Explain MWR' },
+};
 for (const [tab, def] of Object.entries(TAB_DATA)) {
   for (const state of ['loading', 'empty', 'error', 'data']) {
     const routes = {};
     if (state !== 'data') def.keys.forEach((k, i) => Object.assign(routes, STATES[state](k, def.empty[i])));
-    scenarios.push({ name: `${tab}-${state}`, routes, portfolio: true, go: (p) => openTab(p, tab), ready: def.ready });
+    const glossary = state === 'data' ? GLOSSARY[tab] : undefined;
+    scenarios.push({ name: `${tab}-${state}`, routes, portfolio: true, go: (p) => openTab(p, tab), ready: def.ready, glossary });
   }
 }
 scenarios.push(
@@ -480,7 +494,7 @@ async function setupRoutes(page, overrides) {
 }
 
 async function runScenario(browser, base, sc, theme, width) {
-  const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme, reducedMotion: 'reduce', hasTouch: !!sc.glossary });
   const page = await ctx.newPage();
   await setupRoutes(page, sc.routes);
   await page.goto(base);
@@ -507,6 +521,8 @@ async function runScenario(browser, base, sc, theme, width) {
   const unreachable = expected.filter((e) => !e.rovingTab && !reached.has(e.id)).map((e) => e.id);
   const focusFail = stops.filter((s) => !s.visible || !s.inside).map((s) => `${s.id} ${!s.visible ? `ring ${s.ringRatio.toFixed(2)}` : 'clipped'}`);
 
+  const glossary = sc.glossary ? await checkGlossary(page, sc.glossary) : null;
+
   let shot = null;
   if (shotsDir && SHOTS.has(sc.name)) {
     // Show the focus ring on the selected tab (or the first stop) in the screenshot.
@@ -522,6 +538,15 @@ async function runScenario(browser, base, sc, theme, width) {
     }
     shot = join(shotsDir, `${shotPrefix}-${sc.name}-${theme}-${width}.png`);
     await page.screenshot({ path: shot, fullPage: true });
+    if (sc.glossary && (await page.locator('.term-trigger').count()) > 0) {
+      // The same view with one definition opened from the keyboard.
+      const t = page.getByRole('button', { name: sc.glossary.shot, exact: true }).first();
+      await t.scrollIntoViewIfNeeded();
+      await t.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await page.screenshot({ path: join(shotsDir, `${shotPrefix}-${sc.name}-glossary-${theme}-${width}.png`), fullPage: true });
+    }
   }
 
   // Tabs keyboard model (only where tabs exist).
@@ -541,6 +566,7 @@ async function runScenario(browser, base, sc, theme, width) {
     ...unreachable.map((u) => `not reachable by Tab: ${u}`),
     ...m.regions.filter((r) => r.scrolls && !r.focusable).map((r) => `scrolling region "${r.name}" is not focusable`),
     ...(tabs?.failures ?? []),
+    ...(glossary?.failures ?? []),
   ];
   return {
     scenario: sc.name,
@@ -556,6 +582,7 @@ async function runScenario(browser, base, sc, theme, width) {
     tabStops: stops.length,
     scrollingRegions: m.regions.filter((r) => r.scrolls).map((r) => r.name),
     tabs: tabs?.summary ?? null,
+    glossary: glossary ? glossary.checked : null,
     shot,
     failures,
   };
@@ -595,6 +622,113 @@ async function checkTabs(page) {
   await expect('ArrowLeft', names[names.length - 1]); // wraps back
   await expect('Home', names[0]);
   return { failures, summary: seq.join(' ') };
+}
+
+// In-page state of one glossary button and its definition.
+function termState(i) {
+  const b = document.querySelectorAll('.term-trigger')[i];
+  const tip = document.getElementById(b.getAttribute('aria-describedby'));
+  const parse = (c) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2] };
+  };
+  const lum = ({ r, g, b }) => {
+    const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const open = !!tip && !tip.hidden && tip.getBoundingClientRect().width > 0;
+  const r = tip?.getBoundingClientRect();
+  const cs = tip && getComputedStyle(tip);
+  const [x, y] = open ? [lum(parse(cs.color)), lum(parse(cs.backgroundColor))].sort((p, q) => q - p) : [0, 0];
+  const ids = [...document.querySelectorAll('.term-trigger')].map((t) => t.getAttribute('aria-describedby'));
+  return {
+    name: b.getAttribute('aria-label'),
+    open,
+    expanded: b.getAttribute('aria-expanded'),
+    focused: document.activeElement === b,
+    role: tip?.getAttribute('role'),
+    uniqueIds: new Set(ids).size === ids.length && ids.every((id) => document.querySelectorAll(`[id="${id}"]`).length === 1),
+    focusables: tip ? tip.querySelectorAll('a[href], button, input, select, textarea, [tabindex]').length : -1,
+    inside: open ? r.left >= -0.5 && r.right <= window.innerWidth + 0.5 : null,
+    pageOk: document.documentElement.scrollWidth <= window.innerWidth,
+    contrast: open ? (x + 0.05) / (y + 0.05) : null,
+    rect: open ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null,
+  };
+}
+
+async function checkGlossary(page, def) {
+  const failures = [];
+  const triggers = page.locator('.term-trigger');
+  const n = await triggers.count();
+  const names = new Set();
+  for (let i = 0; i < n; i++) names.add(await triggers.nth(i).getAttribute('aria-label'));
+  for (const want of def.terms) if (!names.has(want)) failures.push(`glossary: no "${want}" button`);
+  const st = () => page.evaluate(termState, i);
+  let i = 0;
+  const expectOpen = (s, want, step) => {
+    if (s.open !== want) failures.push(`glossary: ${s.name} ${step}: definition ${s.open ? 'open' : 'closed'}, expected ${want ? 'open' : 'closed'}`);
+    if (s.expanded !== String(s.open)) failures.push(`glossary: ${s.name} ${step}: aria-expanded=${s.expanded} while ${s.open ? 'open' : 'closed'}`);
+    if (s.open) {
+      if (!s.inside) failures.push(`glossary: ${s.name} ${step}: definition outside the viewport`);
+      if (s.contrast < 4.5) failures.push(`glossary: ${s.name} ${step}: definition text ${s.contrast.toFixed(2)} < 4.5`);
+    }
+    if (!s.pageOk) failures.push(`glossary: ${s.name} ${step}: page scrolls horizontally`);
+  };
+  for (i = 0; i < n; i++) {
+    const t = triggers.nth(i);
+    await t.scrollIntoViewIfNeeded();
+    // Keyboard: arrive by Tab (so it is a keyboard focus), then Escape / Enter / Space / Tab away.
+    await t.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    let s = await st();
+    if (!s.focused) failures.push(`glossary: ${s.name}: not reached by Tab`);
+    if (s.role !== 'tooltip') failures.push(`glossary: ${s.name}: aria-describedby does not name a role=tooltip`);
+    if (!s.uniqueIds) failures.push('glossary: definition ids are not unique');
+    if (s.focusables !== 0) failures.push(`glossary: ${s.name}: definition holds ${s.focusables} focusable elements`);
+    expectOpen(s, true, 'on keyboard focus');
+    await page.keyboard.press('Escape');
+    s = await st();
+    expectOpen(s, false, 'after Escape');
+    if (!s.focused) failures.push(`glossary: ${s.name}: Escape moved the focus`);
+    await page.keyboard.press('Enter');
+    expectOpen(await st(), true, 'after Enter');
+    await page.keyboard.press('Enter');
+    expectOpen(await st(), false, 'after a second Enter');
+    await page.keyboard.press('Space');
+    expectOpen(await st(), true, 'after Space');
+    await page.keyboard.press('Space');
+    expectOpen(await st(), false, 'after a second Space');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    expectOpen(await st(), false, 'after Tab away');
+    // Mouse: hover opens, moving onto the definition keeps it, leaving closes.
+    await page.evaluate(() => document.activeElement?.blur?.());
+    const box = await t.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    s = await st();
+    expectOpen(s, true, 'on hover');
+    if (s.rect) {
+      // Straight across the gap (below or above the button) onto the definition's text.
+      const x = Math.min(Math.max(box.x + box.width / 2, s.rect.left + 4), s.rect.right - 4);
+      const below = s.rect.top >= box.y + box.height;
+      await page.mouse.move(x, below ? s.rect.top + 6 : s.rect.bottom - 6, { steps: 4 });
+      expectOpen(await st(), true, 'with the mouse on the definition');
+    }
+    await page.mouse.move(1, 1, { steps: 3 });
+    expectOpen(await st(), false, 'after the mouse leaves');
+    // Touch: tap opens, a second tap closes, a tap elsewhere closes.
+    await t.tap();
+    expectOpen(await st(), true, 'after a tap');
+    await t.tap();
+    expectOpen(await st(), false, 'after a second tap');
+    await t.tap();
+    await page.touchscreen.tap(2, 2);
+    expectOpen(await st(), false, 'after a tap elsewhere');
+    await page.evaluate(() => document.activeElement?.blur?.());
+  }
+  return { failures, checked: n };
 }
 
 const SHOTS = new Set(['portfolios-data', 'summary-data', 'positions-data', 'exposure-data', 'performance-data', 'import-map-wide']);
@@ -639,18 +773,18 @@ try {
 const failed = results.filter((r) => r.failures.length);
 const fmt = (v) => (v == null ? '—' : v.toFixed(2));
 const lines = [
-  `# AT-8 browser check`,
+  `# AT-8 / AT-9 browser check`,
   '',
   `Tool: \`apps/web/scripts/a11y-check.mjs\` · Playwright ${pwVersion} · Chromium ${browser.version()} · Node ${process.version}`,
   `Viewport 360x800 (plus 1024 for screenshots), light and dark via prefers-color-scheme, every <details> open, API mocked.`,
   '',
   `Result: **${failed.length === 0 ? 'PASS' : 'FAIL'}** — ${results.length} runs, ${failed.length} with failures.`,
   '',
-  '| Scenario | Theme | Width | Page width | Text checked (min ratio) | Borders checked (min ratio) | Tab stops | Scrolling regions | Tabs keys | Result |',
-  '|---|---|---|---|---|---|---|---|---|---|',
+  '| Scenario | Theme | Width | Page width | Text checked (min ratio) | Borders checked (min ratio) | Tab stops | Scrolling regions | Tabs keys | Glossary buttons | Result |',
+  '|---|---|---|---|---|---|---|---|---|---|---|',
   ...results.map(
     (r) =>
-      `| ${r.scenario} | ${r.theme} | ${r.width} | ${r.pageWidth ?? '—'} | ${r.textChecked ?? '—'} (${fmt(r.minText)}) | ${r.nonTextChecked ?? '—'} (${fmt(r.minNonText)}) | ${r.tabStops ?? '—'} | ${(r.scrollingRegions ?? []).join(', ') || '—'} | ${r.tabs ? 'ok' : r.failures.some((f) => f.startsWith('tabs:')) ? 'FAIL' : '—'} | ${r.failures.length ? 'FAIL' : 'pass'} |`,
+      `| ${r.scenario} | ${r.theme} | ${r.width} | ${r.pageWidth ?? '—'} | ${r.textChecked ?? '—'} (${fmt(r.minText)}) | ${r.nonTextChecked ?? '—'} (${fmt(r.minNonText)}) | ${r.tabStops ?? '—'} | ${(r.scrollingRegions ?? []).join(', ') || '—'} | ${r.tabs ? 'ok' : r.failures.some((f) => f.startsWith('tabs:')) ? 'FAIL' : '—'} | ${r.glossary == null ? '—' : `${r.glossary}${r.failures.some((f) => f.startsWith('glossary:')) ? ' FAIL' : ' ok'}`} | ${r.failures.length ? 'FAIL' : 'pass'} |`,
   ),
 ];
 const unmeasurable = [...new Set(results.flatMap((r) => r.unmeasurable ?? []))];

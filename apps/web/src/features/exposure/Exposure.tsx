@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
 import { TableScroll } from '../../components/TableScroll';
+import { Term } from '../../components/Term';
 import { formatDate, formatFixed, formatMoney, formatPct, isZeroDecimal } from '../../components/format';
 import { barScale, groupExposure, outOfUnitRange, TOP_N, type BarGeometry, type Slice } from './groupExposure';
 
@@ -52,7 +53,10 @@ function Bar({
   return (
     <li className={`bar bar-${kind}`}>
       <div className="bar-head">
-        <span className="bar-label">{label}</span>
+        <span className="bar-label">
+          {label}
+          {kind === 'unknown' && <Term k="unknown" />}
+        </span>
         <span className="bar-value tnum">
           {formatPct(slice.weight)}
           <span className="muted"> · {formatMoney(slice.marketValueBase, currency)}</span>
@@ -154,7 +158,7 @@ function Details({ resp }: { resp: ExposureResponse }) {
   const d = resp.data;
   return (
     <>
-      <h4>Look-through (single names)</h4>
+      <h4>Look-through (single names)<Term k="lookThrough" /></h4>
       {d.look_through.length === 0 ? (
         <EmptyState title="The engine returned no look-through rows." />
       ) : (
@@ -172,8 +176,8 @@ function Details({ resp }: { resp: ExposureResponse }) {
         </TableScroll>
       )}
       <p className="muted">
-        Concentration: HHI {formatFixed(d.concentration.hhi, 3)} · effective N{' '}
-        {formatFixed(d.concentration.effectiveN, 2)} of {d.concentration.nominalN} names
+        Concentration: HHI<Term k="hhi" /> {formatFixed(d.concentration.hhi, 3)} · effective N
+        <Term k="effectiveN" /> {formatFixed(d.concentration.effectiveN, 2)} of {d.concentration.nominalN} names
       </p>
     </>
   );
@@ -218,7 +222,7 @@ export function Exposure({ portfolio }: { portfolio: Portfolio }) {
             </div>
           )}
           <p className="provenance">
-            engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
+            Provenance<Term k="provenance" /> · engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
             {resp.provenance.inputHash.slice(0, 12)}… · prices as of {formatDate(resp.staleness.prices_as_of)} · holdings as of{' '}
             {formatDate(resp.staleness.holdings_as_of)}
           </p>

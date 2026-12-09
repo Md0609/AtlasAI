@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ExposureResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Exposure } from './Exposure';
+import { textOf } from '../../test/text';
+import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
 
@@ -46,7 +48,7 @@ const many: Slices = [
 ];
 
 const bars = (c: HTMLElement) => [...c.querySelectorAll('.bars > li')] as HTMLElement[];
-const label = (li: HTMLElement) => li.querySelector('.bar-label')!.textContent;
+const label = (li: HTMLElement) => textOf(li.querySelector('.bar-label'));
 
 describe('Exposure', () => {
   it('shows bars first, keeps UNKNOWN and CASH as their own entries and the full table folded', async () => {
@@ -81,11 +83,11 @@ describe('Exposure', () => {
 
     expect(container.textContent).toContain('cash 15.00%');
     expect(container.querySelector('.gaps')?.textContent).toBe('Data gap Fund XYZ has no holdings breakdown');
-    expect(container.querySelector('.provenance')?.textContent).toBe(
-      'engine 1.2.3 · look-through-v1 · inputs abcdef012345… · prices as of 10 Nov 2026 · holdings as of —',
+    expect(textOf(container.querySelector('.provenance'))).toBe(
+      'Provenance · engine 1.2.3 · look-through-v1 · inputs abcdef012345… · prices as of 10 Nov 2026 · holdings as of —',
     );
     expect(container.textContent).toContain('Total value: 1,000.00 EUR');
-    expect(container.textContent).toContain('HHI 0.423 · effective N 2.37 of 2 names');
+    expect(textOf(container)).toContain('HHI 0.423 · effective N 2.37 of 2 names');
     expect(container.textContent).not.toContain('no UNKNOWN row');
   });
 
@@ -234,5 +236,17 @@ describe('Exposure', () => {
     expect(container.querySelector('.spinner')).toBeTruthy();
     await act(async () => release(new Response(JSON.stringify(response('sector', [{ key: 'P2-sector', weight: '1', marketValueBase: '1' }])))));
     await screen.findByText('P2-sector', { selector: '.bar-label' });
+  });
+
+  it('links look-through, HHI, effective N, UNKNOWN and provenance to the central glossary, figures unchanged (AT-9)', async () => {
+    mockApi({ 'GET /v1/portfolios/p1/exposure': ({ path }) => ({ body: response(dim(path)) }) });
+    const { container } = render(<Exposure portfolio={portfolio} />);
+    await screen.findByRole('region', { name: 'Exposure by sector' });
+    expectTerms(container, ['lookThrough', 'hhi', 'effectiveN', 'unknown', 'provenance']);
+    const unknownBar = bars(container).find((li) => label(li) === 'UNKNOWN')!;
+    expect(within(unknownBar).getByRole('button', { name: 'Explain unknown' })).toBeTruthy();
+    expect(within(unknownBar).queryByRole('button', { name: 'Explain HHI' })).toBeNull();
+    expect(textOf(container)).toContain('HHI 0.423 · effective N 2.37 of 2 names');
+    expect(unknownBar.querySelector('.bar-value')!.textContent).toBe('25.00% · 250.00 EUR');
   });
 });

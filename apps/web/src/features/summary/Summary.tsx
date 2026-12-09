@@ -3,6 +3,8 @@ import { type ExposureResponse, type PerformanceResponse, type Portfolio } from 
 import { Badge } from '../../components/Badge';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
+import { Term } from '../../components/Term';
+import type { GlossaryKey } from '../../components/glossary';
 import { formatDate, formatMoney, formatPct, isZeroDecimal, MISSING } from '../../components/format';
 
 /**
@@ -34,16 +36,22 @@ function Kpi({
   value,
   children,
   source,
+  term,
 }: {
   id: string;
   label: string;
+  /** Glossary entry explaining the figure (AT-9). */
+  term?: GlossaryKey;
   value: ReactNode;
   children?: ReactNode;
   source?: ReactNode;
 }) {
   return (
     <li className="kpi">
-      <h3 className="kpi-label" id={`${id}-label`}>{label}</h3>
+      <div className="kpi-head">
+        <h3 className="kpi-label" id={`${id}-label`}>{label}</h3>
+        {term && <Term k={term} />}
+      </div>
       <div className="kpi-value tnum">{value}</div>
       {children && <div className="kpi-note">{children}</div>}
       {source && (
@@ -61,7 +69,7 @@ function Kpi({
 function ExposureSource({ resp, field }: { resp: ExposureResponse; field: string }) {
   return (
     <p className="provenance">
-      field <code>{field}</code> · engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
+      <Term k="provenance" /> field <code>{field}</code> · engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
       {resp.provenance.inputHash.slice(0, 12)}… · prices as of {formatDate(resp.staleness.prices_as_of)} · holdings
       as of {formatDate(resp.staleness.holdings_as_of)}
     </p>
@@ -153,11 +161,12 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
         <Kpi
           id="kpi-return"
           label="Period return (TWR)"
+          term="twr"
           value={pfLoading ? <Spinner /> : twr !== null && twr !== undefined ? formatPct(twr) : MISSING}
           source={
             pf?.provenance && (
               <p className="provenance">
-                field <code>twr</code> over <code>window</code> · engine {pf.provenance.engineVersion} ·{' '}
+                <Term k="provenance" /> field <code>twr</code> over <code>window</code> · engine {pf.provenance.engineVersion} ·{' '}
                 {pf.provenance.methodology} · inputs {pf.provenance.inputHash.slice(0, 12)}… · prices as of{' '}
                 {formatDate(pf.staleness.prices_as_of)}
               </p>
@@ -179,6 +188,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
         <Kpi
           id="kpi-top"
           label="Largest holding (% of total)"
+          term="lookThrough"
           value={exLoading ? <Spinner /> : top ? formatPct(top.weight) : MISSING}
           source={ex && <ExposureSource resp={ex} field="concentration.topN[0]" />}
         >
@@ -189,6 +199,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
         <Kpi
           id="kpi-unknown"
           label="Unknown (% of total)"
+          term="unknown"
           value={exLoading ? <Spinner /> : unknownWeight !== null ? formatPct(unknownWeight) : MISSING}
           source={ex && <ExposureSource resp={ex} field="look_through[securityId = null].weight" />}
         >
