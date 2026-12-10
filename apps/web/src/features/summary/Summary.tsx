@@ -3,6 +3,7 @@ import { type ExposureResponse, type PerformanceResponse, type Portfolio } from 
 import { Badge } from '../../components/Badge';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
+import { fromExposure, fromPerformance, ProvenanceDetails, type ProvenanceSource } from '../../components/Provenance';
 import { Term } from '../../components/Term';
 import type { GlossaryKey } from '../../components/glossary';
 import { formatDate, formatMoney, formatPct, isZeroDecimal, MISSING } from '../../components/format';
@@ -44,7 +45,8 @@ function Kpi({
   term?: GlossaryKey;
   value: ReactNode;
   children?: ReactNode;
-  source?: ReactNode;
+  /** Where the figure comes from (AT-10): the response and the field it is read from. */
+  source?: { from: ProvenanceSource; field: string } | null;
 }) {
   return (
     <li className="kpi">
@@ -54,25 +56,8 @@ function Kpi({
       </div>
       <div className="kpi-value tnum">{value}</div>
       {children && <div className="kpi-note">{children}</div>}
-      {source && (
-        <details className="kpi-source">
-          <summary>
-            Source<span className="visually-hidden"> of {label}</span>
-          </summary>
-          {source}
-        </details>
-      )}
+      {source && <ProvenanceDetails figure={label} field={source.field} source={source.from} />}
     </li>
-  );
-}
-
-function ExposureSource({ resp, field }: { resp: ExposureResponse; field: string }) {
-  return (
-    <p className="provenance">
-      <Term k="provenance" /> field <code>{field}</code> · engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
-      {resp.provenance.inputHash.slice(0, 12)}… · prices as of {formatDate(resp.staleness.prices_as_of)} · holdings
-      as of {formatDate(resp.staleness.holdings_as_of)}
-    </p>
   );
 }
 
@@ -81,6 +66,9 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
   const performance = useLoad<PerformanceResponse>(`/v1/portfolios/${portfolio.id}/performance?method=both`);
   const ex = exposure.state.status === 'ok' ? exposure.state.data : null;
   const pf = performance.state.status === 'ok' ? performance.state.data : null;
+  // Each figure's provenance comes from the one response it is read from, never mixed (AT-10).
+  const exSource = ex ? fromExposure(ex) : null;
+  const pfSource = pf?.provenance ? fromPerformance(pf) : null;
 
   // --- exposure-derived figures (selection only, no arithmetic) -----------------------------------
   const d = ex?.data;
@@ -152,7 +140,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
           id="kpi-total"
           label={`Total value (${d?.base_currency ?? portfolio.base_currency})`}
           value={exLoading ? <Spinner /> : d ? formatMoney(d.total_value_base, d.base_currency) : MISSING}
-          source={ex && <ExposureSource resp={ex} field="total_value_base" />}
+          source={exSource && { from: exSource, field: 'total_value_base' }}
         >
           {d && <span className="muted">Prices as of {formatDate(ex!.staleness.prices_as_of)}</span>}
           {exposure.state.status === 'error' && <span className="muted">Exposure unavailable.</span>}
@@ -163,15 +151,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
           label="Period return (TWR)"
           term="twr"
           value={pfLoading ? <Spinner /> : twr !== null && twr !== undefined ? formatPct(twr) : MISSING}
-          source={
-            pf?.provenance && (
-              <p className="provenance">
-                <Term k="provenance" /> field <code>twr</code> over <code>window</code> · engine {pf.provenance.engineVersion} ·{' '}
-                {pf.provenance.methodology} · inputs {pf.provenance.inputHash.slice(0, 12)}… · prices as of{' '}
-                {formatDate(pf.staleness.prices_as_of)}
-              </p>
-            )
-          }
+          source={pfSource && { from: pfSource, field: 'twr' }}
         >
           {p && (
             <span className="muted">
@@ -190,7 +170,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
           label="Largest holding (% of total)"
           term="lookThrough"
           value={exLoading ? <Spinner /> : top ? formatPct(top.weight) : MISSING}
-          source={ex && <ExposureSource resp={ex} field="concentration.topN[0]" />}
+          source={exSource && { from: exSource, field: 'concentration.topN[0]' }}
         >
           {top && <span>{top.label} <span className="muted">· direct and via funds</span></span>}
           {d && !top && <span className="muted">No single names valued yet.</span>}
@@ -201,7 +181,7 @@ export function Summary({ portfolio }: { portfolio: Portfolio }) {
           label="Unknown (% of total)"
           term="unknown"
           value={exLoading ? <Spinner /> : unknownWeight !== null ? formatPct(unknownWeight) : MISSING}
-          source={ex && <ExposureSource resp={ex} field="look_through[securityId = null].weight" />}
+          source={exSource && { from: exSource, field: 'look_through[securityId = null].weight' }}
         >
           {d && !nothingValued && (
             <span className="muted">

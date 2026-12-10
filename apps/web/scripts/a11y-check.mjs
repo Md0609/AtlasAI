@@ -33,6 +33,10 @@
  *    or a tap elsewhere closes it. While open, the definition must be inside the viewport, the page
  *    must not scroll sideways, its text must be >= 4.5:1, it must hold no focusable element, and it
  *    must be the element named by the button's aria-describedby (ids unique on the page).
+ * 7. Provenance (AT-10; same scenarios): every "Where does this number come from?" disclosure has a
+ *    contextual name and no `title`; Enter opens it, Space closes it, a tap opens it and a second tap
+ *    closes it; while open, the full hash and its copy button stay inside the viewport and the page
+ *    does not scroll sideways.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -522,6 +526,7 @@ async function runScenario(browser, base, sc, theme, width) {
   const focusFail = stops.filter((s) => !s.visible || !s.inside).map((s) => `${s.id} ${!s.visible ? `ring ${s.ringRatio.toFixed(2)}` : 'clipped'}`);
 
   const glossary = sc.glossary ? await checkGlossary(page, sc.glossary) : null;
+  const provenance = sc.glossary ? await checkProvenance(page) : null;
 
   let shot = null;
   if (shotsDir && SHOTS.has(sc.name)) {
@@ -547,6 +552,15 @@ async function runScenario(browser, base, sc, theme, width) {
       await page.keyboard.press('Tab');
       await page.screenshot({ path: join(shotsDir, `${shotPrefix}-${sc.name}-glossary-${theme}-${width}.png`), fullPage: true });
     }
+    if (sc.glossary && (await page.locator('details.provenance-details').count()) > 0) {
+      // AT-10: the same view with the first "Where does this number come from?" opened from the keyboard.
+      await page.evaluate(() => document.activeElement?.blur());
+      const s = page.locator('details.provenance-details > summary').first();
+      await s.scrollIntoViewIfNeeded();
+      await s.focus();
+      await page.keyboard.press('Enter');
+      await page.screenshot({ path: join(shotsDir, `${shotPrefix}-${sc.name}-provenance-${theme}-${width}.png`), fullPage: true });
+    }
   }
 
   // Tabs keyboard model (only where tabs exist).
@@ -567,6 +581,7 @@ async function runScenario(browser, base, sc, theme, width) {
     ...m.regions.filter((r) => r.scrolls && !r.focusable).map((r) => `scrolling region "${r.name}" is not focusable`),
     ...(tabs?.failures ?? []),
     ...(glossary?.failures ?? []),
+    ...(provenance?.failures ?? []),
   ];
   return {
     scenario: sc.name,
@@ -583,9 +598,67 @@ async function runScenario(browser, base, sc, theme, width) {
     scrollingRegions: m.regions.filter((r) => r.scrolls).map((r) => r.name),
     tabs: tabs?.summary ?? null,
     glossary: glossary ? glossary.checked : null,
+    provenance: provenance ? provenance.checked : null,
     shot,
     failures,
   };
+}
+
+/**
+ * AT-10: every "Where does this number come from?" disclosure (components/Provenance) is a native
+ * details/summary with a contextual accessible name and no `title`; Enter opens it and Space closes
+ * it with the keyboard, a tap opens and a second tap closes it; while open, its full hash and copy
+ * button are inside the viewport and the page does not scroll sideways.
+ */
+async function checkProvenance(page) {
+  const failures = [];
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = false)));
+  const summaries = page.locator('details.provenance-details > summary');
+  const n = await summaries.count();
+  if (n === 0) return { checked: 0, failures: ['provenance: no "Where does this number come from?" disclosure'] };
+  const state = (i) =>
+    page.evaluate((i) => {
+      const d = document.querySelectorAll('details.provenance-details')[i];
+      const s = d.querySelector('summary');
+      const vw = document.documentElement.clientWidth;
+      const inside = (el) => {
+        if (!el) return true;
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= vw + 0.5;
+      };
+      return {
+        open: d.open,
+        name: s.textContent.trim().replace(/\s+/g, ' '),
+        title: s.hasAttribute('title') || d.hasAttribute('title'),
+        hashInside: inside(d.querySelector('code.hash')),
+        copyInside: inside(d.querySelector('.hash-copy')),
+        pageOk: document.documentElement.scrollWidth <= window.innerWidth,
+      };
+    }, i);
+  for (let i = 0; i < n; i++) {
+    const s = summaries.nth(i);
+    await s.scrollIntoViewIfNeeded();
+    const st0 = await state(i);
+    const name = st0.name;
+    if (!/^Where (does|do) this (number|answer)|^Where do these numbers/.test(name) || !/ — \S/.test(name)) {
+      failures.push(`provenance: "${name}" is not a contextual "Where does this number come from?" name`);
+    }
+    if (st0.title) failures.push(`provenance: ${name}: relies on a title attribute`);
+    if (st0.open) failures.push(`provenance: ${name}: open before being asked`);
+    await s.focus();
+    await page.keyboard.press('Enter');
+    const st1 = await state(i);
+    if (!st1.open) failures.push(`provenance: ${name}: Enter did not open it`);
+    if (!st1.hashInside || !st1.copyInside) failures.push(`provenance: ${name}: hash or copy button outside the viewport`);
+    if (!st1.pageOk) failures.push(`provenance: ${name}: page scrolls horizontally while open`);
+    await page.keyboard.press('Space');
+    if ((await state(i)).open) failures.push(`provenance: ${name}: Space did not close it`);
+    await s.tap();
+    if (!(await state(i)).open) failures.push(`provenance: ${name}: a tap did not open it`);
+    await s.tap();
+    if ((await state(i)).open) failures.push(`provenance: ${name}: a second tap did not close it`);
+  }
+  return { checked: n, failures };
 }
 
 async function checkTabs(page) {
@@ -753,7 +826,7 @@ try {
     }
   }
   if (shotsDir) {
-    for (const name of ['summary-data', 'exposure-data']) {
+    for (const name of ['summary-data', 'exposure-data', 'performance-data']) {
       const sc = scenarios.find((s) => s.name === name);
       try {
         results.push(await runScenario(browser, base, sc, 'light', 1024));
@@ -773,18 +846,18 @@ try {
 const failed = results.filter((r) => r.failures.length);
 const fmt = (v) => (v == null ? '—' : v.toFixed(2));
 const lines = [
-  `# AT-8 / AT-9 browser check`,
+  `# AT-8 / AT-9 / AT-10 browser check`,
   '',
   `Tool: \`apps/web/scripts/a11y-check.mjs\` · Playwright ${pwVersion} · Chromium ${browser.version()} · Node ${process.version}`,
   `Viewport 360x800 (plus 1024 for screenshots), light and dark via prefers-color-scheme, every <details> open, API mocked.`,
   '',
   `Result: **${failed.length === 0 ? 'PASS' : 'FAIL'}** — ${results.length} runs, ${failed.length} with failures.`,
   '',
-  '| Scenario | Theme | Width | Page width | Text checked (min ratio) | Borders checked (min ratio) | Tab stops | Scrolling regions | Tabs keys | Glossary buttons | Result |',
-  '|---|---|---|---|---|---|---|---|---|---|---|',
+  '| Scenario | Theme | Width | Page width | Text checked (min ratio) | Borders checked (min ratio) | Tab stops | Scrolling regions | Tabs keys | Glossary buttons | Provenance disclosures | Result |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|',
   ...results.map(
     (r) =>
-      `| ${r.scenario} | ${r.theme} | ${r.width} | ${r.pageWidth ?? '—'} | ${r.textChecked ?? '—'} (${fmt(r.minText)}) | ${r.nonTextChecked ?? '—'} (${fmt(r.minNonText)}) | ${r.tabStops ?? '—'} | ${(r.scrollingRegions ?? []).join(', ') || '—'} | ${r.tabs ? 'ok' : r.failures.some((f) => f.startsWith('tabs:')) ? 'FAIL' : '—'} | ${r.glossary == null ? '—' : `${r.glossary}${r.failures.some((f) => f.startsWith('glossary:')) ? ' FAIL' : ' ok'}`} | ${r.failures.length ? 'FAIL' : 'pass'} |`,
+      `| ${r.scenario} | ${r.theme} | ${r.width} | ${r.pageWidth ?? '—'} | ${r.textChecked ?? '—'} (${fmt(r.minText)}) | ${r.nonTextChecked ?? '—'} (${fmt(r.minNonText)}) | ${r.tabStops ?? '—'} | ${(r.scrollingRegions ?? []).join(', ') || '—'} | ${r.tabs ? 'ok' : r.failures.some((f) => f.startsWith('tabs:')) ? 'FAIL' : '—'} | ${r.glossary == null ? '—' : `${r.glossary}${r.failures.some((f) => f.startsWith('glossary:')) ? ' FAIL' : ' ok'}`} | ${r.provenance == null ? '—' : `${r.provenance}${r.failures.some((f) => f.startsWith('provenance:')) ? ' FAIL' : ' ok'}`} | ${r.failures.length ? 'FAIL' : 'pass'} |`,
   ),
 ];
 const unmeasurable = [...new Set(results.flatMap((r) => r.unmeasurable ?? []))];

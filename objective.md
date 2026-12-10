@@ -57,7 +57,7 @@ crudos y tiene que sacar él solo las conclusiones.
 | AT-7 | Estados y errores | Vacío/carga/error en todas las vistas; errores con título humano y `trace_id` copiable | ✅ |
 | AT-8 | Accesibilidad y móvil | Pestañas ARIA, foco visible, navegación con teclado, 360 px, contraste AA | ✅ |
 | AT-9 | Glosario | Tooltip en TWR, MWR, HHI, N efectivo, *look-through*, porción desconocida, procedencia | ✅ |
-| AT-10 | Procedencia legible | "¿De dónde sale este número?" plegable con versión del motor, hash de entrada y metodología | ⬜ |
+| AT-10 | Procedencia legible | "¿De dónde sale este número?" plegable con versión del motor, hash de entrada y metodología | ✅ |
 
 ## 3. ✔️ Checklist de UI/UX (en cada PR que toque la web)
 

@@ -9,3 +9,12 @@ export function textOf(el: Element | null | undefined): string | undefined {
   copy.querySelectorAll('.term').forEach((t) => t.remove());
   return copy.textContent?.trim();
 }
+
+/** The "label: value" rows of a components/Provenance detail, without its copy button and status. */
+export function provenanceRows(details: Element): string[] {
+  return [...details.querySelectorAll('.provenance-row')].map((row) => {
+    const dd = row.querySelector('dd')!.cloneNode(true) as Element;
+    dd.querySelectorAll('button, [role="status"]').forEach((n) => n.remove());
+    return `${row.querySelector('dt')!.textContent}: ${dd.textContent!.trim()}`;
+  });
+}

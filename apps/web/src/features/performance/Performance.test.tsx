@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PerformanceResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Performance } from './Performance';
-import { textOf } from '../../test/text';
+import { provenanceRows, textOf } from '../../test/text';
 import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
@@ -96,13 +96,26 @@ describe('Performance', () => {
       'EUR5.000%0.000%',
     ]);
 
-    // Provenance: full hash, methodology, version, dates — at the bottom and behind each figure.
-    const footer = textOf(container.querySelector('.performance > .provenance'));
-    expect(footer).toBe(
-      'Provenance · engine 1.1.0 · performance.v1 · input hash abcdef0123456789abcdef · window 2 Jan 2026 → 10 Nov 2026 · prices as of 10 Nov 2026 · FX as of 9 Nov 2026',
-    );
-    const source = within(figure('Max drawdown')).getByText('Source').closest('details')!;
-    expect(source.textContent).toContain('field max_drawdown · engine 1.1.0');
+    // Provenance (AT-10): behind each figure and the decomposition, one shared presentation with the
+    // full hash, methodology, version, window and the performance dates — no global footer line.
+    expect(container.querySelector('.performance > .provenance')).toBeNull();
+    for (const m of ['Time-weighted return (TWR)', 'Money-weighted return (MWR / XIRR)', 'Max drawdown', 'Current drawdown']) {
+      const source = within(figure(m)).getByText('Where does this number come from?').closest('details')!;
+      expect(source.querySelector('summary')!.textContent).toBe(`Where does this number come from? — ${m}`);
+      expect(source.open).toBe(false);
+    }
+    const source = within(figure('Max drawdown')).getByText('Where does this number come from?').closest('details')!;
+    expect(provenanceRows(source)).toEqual([
+      'Engine version: 1.1.0',
+      'Methodology: performance.v1',
+      'Input hash: abcdef0123456789abcdef',
+      'Window: 2 Jan 2026 → 10 Nov 2026',
+      'Prices as of: 10 Nov 2026',
+      'FX rates as of: 9 Nov 2026',
+    ]);
+    expect(textOf(source.querySelector('.provenance-scope'))).toContain('performance response; this figure is its field max_drawdown');
+    const decompSource = within(decomp).getByText('Where do these numbers come from?').closest('details')!;
+    expect(textOf(decompSource.querySelector('.provenance-scope'))).toContain('field currency_decomposition');
     expect(container.querySelector('.gaps')).toBeNull();
   });
 
@@ -117,7 +130,7 @@ describe('Performance', () => {
       }),
     });
     render(<Performance portfolio={portfolio} />);
-    await screen.findByText(/Window/);
+    await screen.findByText(/^Window \d/);
 
     expect(figureValue('Time-weighted return (TWR)')).toBe('-50.00%');
     expect(figureValue('Money-weighted return (MWR / XIRR)')).toBe('1,234.56%');
@@ -145,7 +158,7 @@ describe('Performance', () => {
       ),
     });
     const { container } = render(<Performance portfolio={portfolio} />);
-    await screen.findByText(/Window/);
+    await screen.findByText(/^Window \d/);
 
     expect(figureValue('Time-weighted return (TWR)')).toBe('Not available');
     expect(figure('Time-weighted return (TWR)').textContent).toContain(ADR001);
@@ -172,7 +185,7 @@ describe('Performance', () => {
     delete (data.data as Record<string, unknown>).current_drawdown;
     mockApi({ 'GET /v1/portfolios/p1/performance': data });
     render(<Performance portfolio={portfolio} />);
-    await screen.findByText(/Window/);
+    await screen.findByText(/^Window \d/);
 
     // MWR null with no MWR gap in the response: no reason is invented.
     expect(figureValue('Money-weighted return (MWR / XIRR)')).toBe('Not available');
@@ -221,13 +234,38 @@ describe('Performance', () => {
     expect(container.querySelector('.bars')).toBeNull();
   });
 
+  it('keeps provenance reachable in the not-enough-history state when the response carries it (AT-10)', async () => {
+    mockApi({
+      'GET /v1/portfolios/p1/performance': {
+        data: null,
+        provenance: { engineVersion: '1.1.0', inputHash: 'abcdef0123456789abcdef', methodology: 'performance.v1' },
+        gaps: [{ component: 'performance', reason: 'insufficient history' }],
+        staleness: { prices_as_of: null, fx_as_of: null, holdings_as_of: null },
+      },
+    });
+    const { container } = render(<Performance portfolio={portfolio} />);
+    expect(await screen.findByText('Not enough history yet.')).toBeTruthy();
+    const source = screen.getByText('Where does this answer come from?').closest('details')!;
+    expect(provenanceRows(source)).toEqual([
+      'Engine version: 1.1.0',
+      'Methodology: performance.v1',
+      'Input hash: abcdef0123456789abcdef',
+      'Prices as of: not reported',
+      'FX rates as of: not reported',
+    ]);
+    // The gap stays visible, outside the disclosure.
+    expect(container.querySelector('.gaps')?.closest('details')).toBeNull();
+  });
+
   it('reports staleness honestly when the API has no date', async () => {
     const r = response();
     r.staleness = { prices_as_of: '2026-11-10', fx_as_of: null };
     mockApi({ 'GET /v1/portfolios/p1/performance': r });
-    const { container } = render(<Performance portfolio={portfolio} />);
-    await screen.findByText(/Window/);
-    expect(container.querySelector('.performance > .provenance')!.textContent).toContain('FX as of not reported');
+    render(<Performance portfolio={portfolio} />);
+    await screen.findByText(/^Window \d/);
+    const source = within(figure('Time-weighted return (TWR)')).getByText('Where does this number come from?').closest('details')!;
+    expect(provenanceRows(source)).toContain('FX rates as of: not reported');
+    expect(provenanceRows(source)).toContain('Prices as of: 10 Nov 2026');
   });
 
   it('shows a human error with trace id and a working Retry', async () => {

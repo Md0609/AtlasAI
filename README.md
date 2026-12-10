@@ -129,12 +129,31 @@ earlier attempt is dropped.
   tap elsewhere close it without moving the focus. It never uses `title`, stays inside the viewport
   at 360 px (shifted sideways, opened above when there is no room below) and never makes the page
   scroll horizontally.
-- **Where.** Summary: TWR, look-through, unknown, provenance (in each Source). Exposure: UNKNOWN,
+- **Where.** Summary: TWR, look-through, unknown, provenance (in each provenance detail). Exposure: UNKNOWN,
   look-through, HHI, effective N, provenance. Performance: TWR, MWR, provenance.
 - **Checked** by unit/render tests and by `npm run a11y -w apps/web`, which in the data views of
   Summary, Exposure and Performance drives every "Explain …" button with keyboard, mouse and touch in
   both themes at 360 px. Results: `docs/a11y/at9-{before,after}.md`; screenshots
   `docs/screenshots/at9-{before,after}-*.png` (`*-glossary-*` show one definition open).
+
+## Readable provenance (web, AT-10)
+
+- **One component.** `apps/web/src/components/Provenance.tsx` is the only presentation of
+  provenance. Every figure (Summary's four KPI; Exposure's total value and cash, chart, UNKNOWN bar
+  and look-through/concentration; Performance's four figures and the local/FX decomposition) has a
+  native `<details>` "Where does this number come from?" whose accessible name adds the figure
+  ("… — Total value (EUR)"). Mouse, tap, Enter and Space open it; no hover, no `title`.
+- **Only what the response carries.** Engine version, methodology, the full input hash (selectable,
+  "Copy input hash" announced in a `role="status"`; Clipboard API → legacy copy → the hash is
+  selected and the user is told to copy it by hand), the window when there is one and each date the
+  endpoint reports (exposure: prices, FX, fund holdings; performance: prices, FX). A missing date
+  reads "not reported". The detail says the provenance describes the whole response, names the
+  response and field the figure was read from and never mixes exposure and performance.
+- Gaps, staleness and UNKNOWN stay visible next to the data, outside the disclosure.
+- **Checked** by `components/Provenance.test.tsx`, the view tests and `npm run a11y -w apps/web`
+  (check 7: contextual name, Enter/Space, tap, hash and copy button inside the viewport, no page
+  scroll at 360 px in both themes). Result: `docs/a11y/at10-after.md`; screenshots
+  `docs/screenshots/at10-{before,after}-*.png` (`*-provenance-*` show one detail opened by keyboard).
 
 ## Honesty surface (what to look at)
 
