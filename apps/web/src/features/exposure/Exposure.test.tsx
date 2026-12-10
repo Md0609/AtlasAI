@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExposureResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Exposure } from './Exposure';
-import { textOf } from '../../test/text';
+import { provenanceRows, textOf } from '../../test/text';
 import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
@@ -83,9 +83,31 @@ describe('Exposure', () => {
 
     expect(container.textContent).toContain('cash 15.00%');
     expect(container.querySelector('.gaps')?.textContent).toBe('Data gap Fund XYZ has no holdings breakdown');
-    expect(textOf(container.querySelector('.provenance'))).toBe(
-      'Provenance · engine 1.2.3 · look-through-v1 · inputs abcdef012345… · prices as of 10 Nov 2026 · holdings as of —',
+    // Provenance (AT-10): reachable from total value, the chart, the UNKNOWN bar and look-through /
+    // concentration — not one line at the bottom — with the full hash and every exposure date.
+    const sources = [...container.querySelectorAll('details.provenance-details')] as HTMLDetailsElement[];
+    expect(sources.map((d) => d.querySelector('summary')!.textContent)).toEqual([
+      'Where do these numbers come from? — Total value and cash',
+      'Where does this number come from? — UNKNOWN',
+      'Where do these numbers come from? — Exposure by sector',
+      'Where do these numbers come from? — Look-through and concentration',
+    ]);
+    for (const d of sources) {
+      expect(d.open).toBe(false);
+      expect(provenanceRows(d)).toEqual([
+        'Engine version: 1.2.3',
+        'Methodology: look-through-v1',
+        'Input hash: abcdef0123456789',
+        'Prices as of: 10 Nov 2026',
+        'FX rates as of: not reported',
+        'Fund holdings as of: not reported',
+      ]);
+    }
+    expect(textOf(unknownBar.querySelector('.provenance-scope'))).toBe(
+      'Provenance of the whole exposure response (by sector); this figure is its field slices[key = UNKNOWN]. The engine reports it per response, not per figure.',
     );
+    // Not a footer line any more.
+    expect(container.querySelector('.card > .provenance')).toBeNull();
     expect(container.textContent).toContain('Total value: 1,000.00 EUR');
     expect(textOf(container)).toContain('HHI 0.423 · effective N 2.37 of 2 names');
     expect(container.textContent).not.toContain('no UNKNOWN row');
@@ -108,7 +130,7 @@ describe('Exposure', () => {
     expect((items[0].querySelector('.bar-fill') as HTMLElement).style.width).toBe('33.333%');
     // The table keeps all 11 rows, not the grouped view.
     expect(screen.getByText('Show all 11 categories as a table')).toBeTruthy();
-    expect(within(container.querySelector('details')!).getAllByRole('row')).toHaveLength(12);
+    expect(within(container.querySelector('details.exposure-detail')!).getAllByRole('row')).toHaveLength(12);
   });
 
   it('works for country and currency, and never infers full coverage when UNKNOWN is absent', async () => {

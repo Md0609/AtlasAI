@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ExposureResponse, PerformanceResponse } from '../../api';
 import { mockApi } from '../../test/mockApi';
 import { Summary } from './Summary';
-import { textOf } from '../../test/text';
+import { provenanceRows, textOf } from '../../test/text';
 import { expectTerms } from '../../test/glossary';
 
 const portfolio = { id: 'p1', name: 'Long term', type: 'taxable', base_currency: 'EUR' };
@@ -78,16 +78,36 @@ describe('Summary', () => {
     expect(screen.getByLabelText('Data gaps').textContent).toBe('Data gap Fund XYZ has no holdings breakdown');
     // Provenance reachable from each figure.
     expect(within(kpi(/Unknown/)).getByText('look_through[securityId = null].weight')).toBeTruthy();
-    expect(textOf(kpi(/Total value/).querySelector('.provenance'))).toBe(
-      'field total_value_base · engine 1.1.0 · exposure.v1 · inputs abcdef012345… · prices as of 10 Nov 2026 · holdings as of 30 Sep 2026',
+    // AT-10: one shared presentation, full hash, each figure from its own response (never mixed).
+    const source = (label: RegExp) => kpi(label).querySelector('details.provenance-details')!;
+    for (const k of [/Total value/, /Largest holding/, /Unknown/]) {
+      expect(provenanceRows(source(k))).toEqual([
+        'Engine version: 1.1.0',
+        'Methodology: exposure.v1',
+        'Input hash: abcdef0123456789',
+        'Prices as of: 10 Nov 2026',
+        'FX rates as of: not reported',
+        'Fund holdings as of: 30 Sep 2026',
+      ]);
+    }
+    expect(provenanceRows(source(/Period return/))).toEqual([
+      'Engine version: 1.1.0',
+      'Methodology: performance.v1',
+      'Input hash: 0123456789abcdef',
+      'Window: 2 Jan 2026 → 10 Nov 2026',
+      'Prices as of: 10 Nov 2026',
+      'FX rates as of: not reported',
+    ]);
+    expect(textOf(source(/Total value/).querySelector('.provenance-scope'))).toContain(
+      'exposure response (by sector); this figure is its field total_value_base',
     );
-    expect(kpi(/Period return/).querySelector('.provenance')!.textContent).toContain('performance.v1 · inputs 0123456789ab…');
-    // Each "Source" disclosure has its own accessible name.
+    expect(textOf(source(/Period return/).querySelector('.provenance-scope'))).toContain('performance response; this figure is its field twr');
+    // Each disclosure keeps the visible question and has its own accessible name.
     expect([...document.querySelectorAll('summary')].map((el) => el.textContent)).toEqual([
-      'Source of Total value (EUR)',
-      'Source of Period return (TWR)',
-      'Source of Largest holding (% of total)',
-      'Source of Unknown (% of total)',
+      'Where does this number come from? — Total value (EUR)',
+      'Where does this number come from? — Period return (TWR)',
+      'Where does this number come from? — Largest holding (% of total)',
+      'Where does this number come from? — Unknown (% of total)',
     ]);
     expect(calls.map((c) => c.path).sort()).toEqual([
       '/v1/portfolios/p1/exposure?dimension=sector',

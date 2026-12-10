@@ -5,8 +5,9 @@ import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
 import { TableScroll } from '../../components/TableScroll';
+import { fromExposure, ProvenanceDetails, type ProvenanceSource } from '../../components/Provenance';
 import { Term } from '../../components/Term';
-import { formatDate, formatFixed, formatMoney, formatPct, isZeroDecimal } from '../../components/format';
+import { formatFixed, formatMoney, formatPct, isZeroDecimal } from '../../components/format';
 import { barScale, groupExposure, outOfUnitRange, TOP_N, type BarGeometry, type Slice } from './groupExposure';
 
 /**
@@ -19,8 +20,10 @@ import { barScale, groupExposure, outOfUnitRange, TOP_N, type BarGeometry, type 
  * - Bars share one scale relative to the largest value shown, with a zero line, so negative cash and
  *   weights above 100 % (ADR-001) are drawn at their real proportion and never clipped. Every bar
  *   carries its exact figures as text; the list is the chart's text alternative.
- * - The table with every row the engine returned, its original values, look-through, concentration,
- *   gaps and provenance stay as before.
+ * - The table with every row the engine returned, its original values, look-through, concentration
+ *   and gaps stay as before.
+ * - AT-10: total value, the chart, the UNKNOWN bar and look-through/concentration each carry their own
+ *   "Where does this number come from?" (components/Provenance) instead of one line at the bottom.
  * - Each dimension/portfolio request is tagged (components/load), so a late answer for another
  *   selection is never shown under the current one; errors offer a retry.
  */
@@ -42,6 +45,7 @@ function Bar({
   currency,
   kind,
   note,
+  source,
 }: {
   label: string;
   slice: Pick<Slice, 'weight' | 'marketValueBase'>;
@@ -49,6 +53,8 @@ function Bar({
   currency: string;
   kind: 'known' | 'others' | 'cash' | 'unknown';
   note?: string;
+  /** AT-10: where this bar's figures come from (used for UNKNOWN, which must be answerable on its own). */
+  source?: { from: ProvenanceSource; field: string };
 }) {
   return (
     <li className={`bar bar-${kind}`}>
@@ -70,12 +76,14 @@ function Bar({
         />
       </div>
       {note && <p className="bar-note">{note}</p>}
+      {source && <ProvenanceDetails figure={label} field={source.field} source={source.from} />}
     </li>
   );
 }
 
 function Bars({ resp, dimension }: { resp: ExposureResponse; dimension: Dimension }) {
   const d = resp.data;
+  const source = fromExposure(resp);
   const g = groupExposure(d.slices);
   const shown: Array<Pick<Slice, 'weight'>> = [...g.top, ...(g.others ? [g.others] : []), ...(g.cash ? [g.cash] : []), ...(g.unknown ? [g.unknown] : [])];
   const weights = shown.map((s) => s.weight);
@@ -120,6 +128,7 @@ function Bars({ resp, dimension }: { resp: ExposureResponse; dimension: Dimensio
             currency={d.base_currency}
             kind="unknown"
             note={UNKNOWN_NOTE[dimension]}
+            source={{ from: source, field: 'slices[key = UNKNOWN]' }}
           />
         )}
       </ul>
@@ -129,6 +138,12 @@ function Bars({ resp, dimension }: { resp: ExposureResponse; dimension: Dimensio
           {dimension === 'currency' && ' Currency is measured on direct positions and cash, not on fund holdings.'}
         </p>
       )}
+      <ProvenanceDetails
+        figure={`Exposure by ${dimension}`}
+        field="slices"
+        source={source}
+        question="Where do these numbers come from?"
+      />
       <details className="exposure-detail">
         <summary>
           Show all {g.all.length} {g.all.length === 1 ? 'category' : 'categories'} as a table
@@ -179,6 +194,12 @@ function Details({ resp }: { resp: ExposureResponse }) {
         Concentration: HHI<Term k="hhi" /> {formatFixed(d.concentration.hhi, 3)} · effective N
         <Term k="effectiveN" /> {formatFixed(d.concentration.effectiveN, 2)} of {d.concentration.nominalN} names
       </p>
+      <ProvenanceDetails
+        figure="Look-through and concentration"
+        field="look_through, concentration"
+        source={fromExposure(resp)}
+        question="Where do these numbers come from?"
+      />
     </>
   );
 }
@@ -206,6 +227,12 @@ export function Exposure({ portfolio }: { portfolio: Portfolio }) {
             Total value: <strong className="tnum">{formatMoney(d.total_value_base, d.base_currency)}</strong> · cash{' '}
             {formatPct(d.cash_weight)}
           </p>
+          <ProvenanceDetails
+            figure="Total value and cash"
+            field="total_value_base, cash_weight"
+            source={fromExposure(resp)}
+            question="Where do these numbers come from?"
+          />
           {d.slices.length > 0 ? (
             <Bars resp={resp} dimension={dimension} />
           ) : isZeroDecimal(d.total_value_base) !== false ? (
@@ -221,11 +248,6 @@ export function Exposure({ portfolio }: { portfolio: Portfolio }) {
               {resp.gaps.map((g, i) => <div key={i}><Badge tone="warning">Data gap</Badge> {g.reason}</div>)}
             </div>
           )}
-          <p className="provenance">
-            Provenance<Term k="provenance" /> · engine {resp.provenance.engineVersion} · {resp.provenance.methodology} · inputs{' '}
-            {resp.provenance.inputHash.slice(0, 12)}… · prices as of {formatDate(resp.staleness.prices_as_of)} · holdings as of{' '}
-            {formatDate(resp.staleness.holdings_as_of)}
-          </p>
         </>
       )}
     </div>

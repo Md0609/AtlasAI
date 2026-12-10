@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, realTraceId } from '../api';
 import { Button } from './Button';
+import { useCopy } from './copy';
 
 /**
  * One error model for every view (AT-7): a human title, an optional safe detail from the API and
@@ -28,50 +29,12 @@ export function isUnauthenticated(e: Pick<UiError, 'httpStatus'>): boolean {
   return e.httpStatus === 401;
 }
 
-type CopyState = 'idle' | 'copied' | 'manual';
-
 /**
- * A trace id shown verbatim, selectable, with a "Copy trace ID" button. Uses the Clipboard API when
- * there is one; otherwise selects the id and tries the legacy copy command; if that is unavailable
- * too, the id stays selected and the user is told to copy it by hand.
+ * A trace id shown verbatim, selectable, with a "Copy trace ID" button. Copy policy (Clipboard API,
+ * then the legacy command, then an honest "copy it by hand" with the id selected): components/copy.ts.
  */
 export function TraceId({ id }: { id: string }) {
-  const ref = useRef<HTMLElement>(null);
-  const [state, setState] = useState<CopyState>('idle');
-
-  const selectId = (): boolean => {
-    const el = ref.current;
-    const sel = typeof window.getSelection === 'function' ? window.getSelection() : null;
-    if (!el || !sel || typeof document.createRange !== 'function') return false;
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    return true;
-  };
-
-  const legacyCopy = (): boolean => {
-    if (!selectId()) return false;
-    try {
-      return typeof document.execCommand === 'function' && document.execCommand('copy');
-    } catch {
-      return false;
-    }
-  };
-
-  const copy = async () => {
-    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (clipboard && typeof clipboard.writeText === 'function') {
-      try {
-        await clipboard.writeText(id);
-        setState('copied');
-        return;
-      } catch {
-        // Permission denied or insecure context: fall through to the legacy path.
-      }
-    }
-    setState(legacyCopy() ? 'copied' : 'manual');
-  };
+  const { ref, state, copy } = useCopy<HTMLElement>(id);
 
   return (
     <span className="trace">

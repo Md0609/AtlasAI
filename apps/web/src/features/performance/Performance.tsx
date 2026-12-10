@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { LoadError, useLoad } from '../../components/load';
 import { Spinner } from '../../components/Spinner';
 import { TableScroll } from '../../components/TableScroll';
+import { fromPerformance, ProvenanceDetails } from '../../components/Provenance';
 import { Term } from '../../components/Term';
 import type { GlossaryKey } from '../../components/glossary';
 import { formatDate, formatPct } from '../../components/format';
@@ -15,7 +16,8 @@ import { drawable, gapFor, read, type MetricKey, type Reading } from './performa
  * Performance (objective.md AT-5): figures first, then charts of those same figures, then the folded
  * table. Everything shown is a field of `PerformanceResponse`, only formatted (objective.md §6):
  *
- * - TWR, MWR, max and current drawdown as four figures, each with a one-line meaning and its source.
+ * - TWR, MWR, max and current drawdown as four figures, each with a one-line meaning and its
+ *   "Where does this number come from?" detail (components/Provenance, AT-10).
  * - Bars of the same four figures (returns and drawdowns on separate scales) and of local vs FX
  *   return per pricing currency. There is no time axis: the API sends no series (objective.md §5).
  *   Local and FX return are two separate bars per currency, told apart by their text label and their
@@ -59,28 +61,11 @@ const DRAWDOWN_KEYS: MetricKey[] = ['max_drawdown', 'current_drawdown'];
 
 type Data = NonNullable<PerformanceResponse['data']>;
 
-/** The engine's date, or "not reported" — never a made-up date. */
-const asOf = (v: string | null | undefined) => (v ? formatDate(v) : 'not reported');
-
 /** What to say instead of a figure that was not measured. */
 function missingText(r: Reading, gap: string | null): { short: string; why: string } {
   if (r.kind === 'absent') return { short: 'Not in this response', why: 'The API did not include this figure.' };
   if (r.kind === 'invalid') return { short: 'Not available', why: 'The API sent a value that is not a number.' };
   return { short: 'Not available', why: gap ?? 'The engine returned no value for it.' };
-}
-
-function Provenance({ resp, field }: { resp: PerformanceResponse; field?: string }) {
-  const p = resp.provenance;
-  const d = resp.data;
-  if (!p) return <p className="provenance">This response carries no provenance.</p>;
-  return (
-    <p className="provenance">
-      {field ? <>field <code>{field}</code> · </> : <>Provenance<Term k="provenance" /> · </>}
-      engine {p.engineVersion} · {p.methodology} · input hash <code className="hash">{p.inputHash}</code>
-      {d?.window && <> · window {formatDate(d.window.from)} → {formatDate(d.window.to)}</>} · prices as of{' '}
-      {asOf(resp.staleness.prices_as_of)} · FX as of {asOf(resp.staleness.fx_as_of)}
-    </p>
-  );
 }
 
 function Gaps({ gaps }: { gaps: PerformanceResponse['gaps'] }) {
@@ -110,10 +95,7 @@ function Figure({ resp, metric }: { resp: PerformanceResponse; metric: (typeof M
           <span className="muted">{missing.why}</span>
         ) : null}
       </div>
-      <details className="kpi-source">
-        <summary>Source<span className="visually-hidden"> of {metric.label}</span></summary>
-        <Provenance resp={resp} field={metric.key} />
-      </details>
+      <ProvenanceDetails figure={metric.label} field={metric.key} source={fromPerformance(resp)} />
     </li>
   );
 }
@@ -190,7 +172,7 @@ function MetricBars({ resp, keys, title, id, caption }: { resp: PerformanceRespo
   );
 }
 
-function Decomposition({ data }: { data: Data }) {
+function Decomposition({ resp, data }: { resp: PerformanceResponse; data: Data }) {
   const rows = data.currency_decomposition;
   const title = <h3 id="perf-decomposition" className="exposure-title">Local vs FX return by currency</h3>;
   if (rows === undefined) {
@@ -232,6 +214,12 @@ function Decomposition({ data }: { data: Data }) {
           </li>
         ))}
       </ul>
+      <ProvenanceDetails
+        figure="Local vs FX return by currency"
+        field="currency_decomposition"
+        source={fromPerformance(resp)}
+        question="Where do these numbers come from?"
+      />
     </section>
   );
 }
@@ -294,7 +282,9 @@ export function Performance({ portfolio }: { portfolio: Portfolio }) {
         <h2 id="perf-title" className="summary-title">Performance</h2>
         <EmptyState title="Not enough history yet." />
         <Gaps gaps={resp.gaps} />
-        {resp.provenance && <Provenance resp={resp} />}
+        {resp.provenance && (
+          <ProvenanceDetails figure="this performance response" source={fromPerformance(resp)} question="Where does this answer come from?" />
+        )}
       </section>
     );
   }
@@ -321,10 +311,9 @@ export function Performance({ portfolio }: { portfolio: Portfolio }) {
         title="Drawdown"
         caption="Falls from the highest value in the window, shown with the sign the API sends."
       />
-      <Decomposition data={d} />
+      <Decomposition resp={resp} data={d} />
       <DetailTable data={d} />
       <Gaps gaps={resp.gaps} />
-      <Provenance resp={resp} />
     </section>
   );
 }
